@@ -63,7 +63,7 @@
           <path stroke-linecap="round" d="M12 3a9 9 0 019 9" stroke="#22c55e"/>
         </svg>
         <p id="waitMsg" class="text-slate-500 text-sm text-center px-6">Waiting for QR code…</p>
-        <p class="text-slate-600 text-xs text-center px-6">Start the listener on the dashboard first</p>
+        <p id="waitHint" class="text-slate-600 text-xs text-center px-6">Start the listener on the dashboard first</p>
       </div>
 
       <!-- QR image (shown once loaded) -->
@@ -116,12 +116,28 @@
   let refreshTimeout = null;
   let pollInterval   = null;
 
-  function showWaiting(msg) {
+  const ACTIVE_PHASES = new Set(['starting', 'waiting_qr', 'listening']);
+
+  function showWaiting(msg, listenerPhase) {
     document.getElementById('qrWaiting').classList.remove('hidden');
     document.getElementById('qrImage').classList.add('hidden');
     document.getElementById('timerWrap').classList.add('hidden');
     document.getElementById('waitMsg').textContent = msg || 'Waiting for QR…';
-    document.getElementById('qrStatus').textContent = 'Polling every 3 seconds…';
+
+    const hint = document.getElementById('waitHint');
+    if (listenerPhase === 'listening') {
+      hint.textContent = 'Already connected to WhatsApp — no QR needed.';
+      hint.className = 'text-green-500/70 text-xs text-center px-6';
+    } else if (ACTIVE_PHASES.has(listenerPhase)) {
+      hint.textContent = 'Listener is starting up — QR will appear in a moment…';
+      hint.className = 'text-slate-500 text-xs text-center px-6';
+    } else {
+      hint.textContent = 'Start the listener on the dashboard first.';
+      hint.className = 'text-slate-600 text-xs text-center px-6';
+    }
+
+    document.getElementById('qrStatus').textContent =
+      ACTIVE_PHASES.has(listenerPhase) ? 'Polling every 3 seconds…' : 'Listener not running';
   }
 
   function showQR(dataUrl, expiresIn) {
@@ -162,15 +178,19 @@
     try {
       const r = await fetch('/api/qr-data');
       const d = await r.json();
+      const phase = d.listenerPhase || 'idle';
       if (d.status === 'ok') {
         showQR(d.dataUrl, d.expiresIn);
       } else if (d.status === 'expired') {
-        showWaiting('QR expired — new one coming shortly…');
+        showWaiting('QR expired — new one coming shortly…', phase);
       } else {
-        showWaiting('Waiting for QR… Start the listener on the dashboard.');
+        const msg = ACTIVE_PHASES.has(phase)
+          ? 'Listener active — waiting for QR code…'
+          : 'Waiting for QR code…';
+        showWaiting(msg, phase);
       }
     } catch {
-      showWaiting('Connection error — retrying…');
+      showWaiting('Connection error — retrying…', 'idle');
     }
   }
 

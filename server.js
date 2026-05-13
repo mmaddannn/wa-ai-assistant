@@ -324,14 +324,17 @@ app.post('/reply/mark-sent/:id', requireSession, (req, res) => {
 // ─── QR data API (used by qr.html) ────────────────────────────────────────────
 
 app.get('/api/qr-data', async (req, res) => {
+  const username     = req.session?.username;
+  const listenerPhase = username ? (getListenerState(username).phase || 'idle') : 'idle';
+
   const qrFile = path.join(__dirname, 'qr.tmp');
-  if (!fs.existsSync(qrFile)) return res.json({ status: 'waiting' });
+  if (!fs.existsSync(qrFile)) return res.json({ status: 'waiting', listenerPhase });
   let payload;
-  try { payload = JSON.parse(fs.readFileSync(qrFile, 'utf8')); } catch { return res.json({ status: 'waiting' }); }
+  try { payload = JSON.parse(fs.readFileSync(qrFile, 'utf8')); } catch { return res.json({ status: 'waiting', listenerPhase }); }
   const age = (Date.now() - payload.ts) / 1000;
-  if (age > 58) return res.json({ status: 'expired' });
+  if (age > 58) return res.json({ status: 'expired', listenerPhase });
   const dataUrl = await QRCode.toDataURL(payload.qr, { width: 420, margin: 2 });
-  res.json({ status: 'ok', dataUrl, expiresIn: Math.round(58 - age) });
+  res.json({ status: 'ok', dataUrl, expiresIn: Math.round(58 - age), listenerPhase });
 });
 
 // ─── QR endpoint ──────────────────────────────────────────────────────────────
