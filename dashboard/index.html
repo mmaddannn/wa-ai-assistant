@@ -3,300 +3,411 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>WA AI Assistant</title>
+  <title>AI Twin — Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/motion@latest/dist/motion.js"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','system-ui','sans-serif'] } } } }</script>
+
   <style>
-    :root {
-      --bg:      #0b0e11;
-      --surface: #161b22;
-      --border:  #30363d;
-      --green:   #25d366;
-      --text:    #e6edf3;
-      --muted:   #8b949e;
-      --danger:  #f85149;
-      --warn:    #d29922;
-      --blue:    #58a6ff;
-      --radius:  10px;
+    :root { --green:#22c55e; }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Inter',system-ui,sans-serif; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width:5px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.1); border-radius:99px; }
+
+    /* ── Badges — class names set directly by JS ── */
+    .badge { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .badge::before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor; flex-shrink:0; }
+    .badge.idle      { background:rgba(255,255,255,.05); color:#64748b; }
+    .badge.starting  { background:rgba(59,130,246,.12); color:#60a5fa; animation:bdgPulse 1.5s infinite; }
+    .badge.waiting,
+    .badge.waiting_qr{ background:rgba(234,179,8,.12); color:#fbbf24; animation:bdgPulse 1.5s infinite; }
+    .badge.logged_in { background:rgba(34,197,94,.12); color:#22c55e; }
+    .badge.scraping  { background:rgba(34,197,94,.12); color:#22c55e; animation:bdgPulse 1.2s infinite; }
+    .badge.training  { background:rgba(168,85,247,.12); color:#c084fc; animation:bdgPulse 1.2s infinite; }
+    .badge.listening { background:rgba(34,197,94,.12); color:#22c55e; animation:bdgPulse 2s infinite; }
+    .badge.done      { background:rgba(34,197,94,.12); color:#22c55e; }
+    .badge.error     { background:rgba(239,68,68,.12); color:#f87171; }
+    @keyframes bdgPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
+
+    /* ── JS-toggled visibility ── */
+    .edit-wrap          { display:none; }
+    .edit-wrap.open     { display:block; }
+    .context-block      { display:none; }
+    .context-block.open { display:block; }
+    .reply-box.hidden   { display:none; }
+
+    /* ── Modal ── */
+    .modal-overlay      { display:none; position:fixed; inset:0; background:rgba(0,0,0,.82); z-index:200; align-items:center; justify-content:center; padding:20px; }
+    .modal-overlay.open { display:flex; }
+
+    /* ── new-badge (used by JS innerHTML) ── */
+    .new-badge { display:inline-flex; align-items:center; justify-content:center; background:#ef4444; color:#fff; border-radius:9999px; font-size:10px; font-weight:700; min-width:18px; height:18px; padding:0 5px; margin-left:8px; animation:bdgPulse 1.5s infinite; }
+
+    /* ── Reply card classes (JS-generated HTML) ── */
+    .rc-card {
+      background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.07);
+      border-left:2.5px solid #22c55e; border-radius:16px; padding:20px;
+      transition:transform .18s ease,border-color .18s ease,background .18s ease;
     }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--bg); color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      font-size: 14px; line-height: 1.6;
-      min-height: 100vh; padding: 24px;
+    .rc-card:hover { transform:translateY(-2px); background:rgba(255,255,255,.038); border-color:rgba(255,255,255,.12); }
+    .rc-avatar { width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,rgba(139,92,246,.25),rgba(59,130,246,.25)); border:1px solid rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; color:#c4b5fd; flex-shrink:0; }
+    .rc-incoming { background:rgba(30,35,55,.9); border:1px solid rgba(255,255,255,.06); border-radius:4px 16px 16px 16px; padding:10px 14px; font-size:13px; color:#cbd5e1; line-height:1.6; display:inline-block; max-width:100%; word-break:break-word; }
+    .rc-draft   { background:rgba(34,197,94,.09); border:1px solid rgba(34,197,94,.2); border-radius:16px 4px 16px 16px; padding:10px 14px; font-size:13px; color:#bbf7d0; line-height:1.6; display:inline-block; max-width:100%; word-break:break-word; white-space:pre-wrap; }
+    .rc-ai-label { font-size:10px; font-weight:700; color:rgba(34,197,94,.5); text-transform:uppercase; letter-spacing:.1em; margin-bottom:6px; }
+    .action-row  { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .rc-btn { display:inline-flex; align-items:center; gap:6px; border:none; border-radius:10px; font-size:12px; font-weight:700; padding:9px 16px; cursor:pointer; font-family:inherit; transition:transform .12s,opacity .15s,box-shadow .15s; }
+    .rc-btn:hover:not(:disabled) { opacity:.88; transform:translateY(-1px); }
+    .rc-btn:active { transform:translateY(0) !important; }
+    .rc-btn:disabled { opacity:.4; cursor:not-allowed; }
+    .rc-btn-approve { background:#22c55e; color:#000; box-shadow:0 0 14px rgba(34,197,94,.3); flex:1; justify-content:center; }
+    .rc-btn-approve:hover:not(:disabled) { box-shadow:0 0 22px rgba(34,197,94,.5); }
+    .rc-btn-edit    { background:rgba(59,130,246,.12); color:#60a5fa; border:1px solid rgba(59,130,246,.2); }
+    .rc-btn-reject  { background:rgba(239,68,68,.1); color:#f87171; border:1px solid rgba(239,68,68,.18); }
+    .rc-edit-area   { width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:#f1f5f9; border-radius:10px; padding:10px 12px; font-size:13px; font-family:inherit; resize:vertical; outline:none; transition:border-color .18s; }
+    .rc-edit-area:focus { border-color:rgba(34,197,94,.5); }
+    .ctx-toggle { font-size:11px; color:#60a5fa; background:none; border:none; cursor:pointer; padding:0; font-family:inherit; }
+    .ctx-me     { color:#22c55e; font-size:12px; line-height:1.8; }
+    .ctx-other  { color:#e2e8f0; font-size:12px; line-height:1.8; }
+
+    /* ── Legacy draft cards ── */
+    .draft-card { background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.07); border-radius:12px; padding:16px; }
+    .draft-meta { font-size:11px; color:#64748b; margin-bottom:6px; }
+    .draft-reply { background:rgba(34,197,94,.08); border-radius:8px; padding:8px 12px; font-size:13px; color:#bbf7d0; margin-bottom:10px; }
+    .draft-incoming { font-size:13px; color:#94a3b8; margin-bottom:8px; padding:8px 12px; background:rgba(30,35,55,.7); border-radius:8px; }
+
+    /* ── Toast ── */
+    .toast { position:fixed; bottom:24px; right:24px; background:#0f172a; border:1px solid rgba(255,255,255,.1); color:#94a3b8; padding:10px 18px; border-radius:10px; font-size:13px; opacity:0; transition:opacity .25s,transform .25s; pointer-events:none; z-index:300; transform:translateY(6px); }
+    .toast.show { opacity:1; transform:translateY(0); }
+
+    /* ── Glass surface ── */
+    .glass-card { background:rgba(255,255,255,.025); border:1px solid rgba(255,255,255,.07); border-radius:16px; }
+
+    /* ── Sidebar wa-dot ── */
+    .wa-dot-on  { width:8px; height:8px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e; }
+    .wa-dot-off { width:8px; height:8px; border-radius:50%; background:#334155; }
+
+    /* ── Section label ── */
+    .sec-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:#475569; }
+
+    /* ── Progress ring transition ── */
+    #progressRing { transition:stroke-dashoffset .5s ease; }
+
+    /* ── Textarea ── */
+    .field-area { width:100%; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:#f1f5f9; border-radius:10px; padding:12px 14px; font-size:14px; font-family:inherit; resize:vertical; outline:none; transition:border-color .18s; }
+    .field-area:focus { border-color:rgba(34,197,94,.5); }
+
+    /* ── Button base classes (used by existing JS) ── */
+    .btn-green  { background:#22c55e; color:#000; }
+    .btn-blue   { background:rgba(59,130,246,.15); border:1px solid rgba(59,130,246,.25); color:#60a5fa; }
+    .btn-ghost  { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); color:#e2e8f0; }
+    .btn-danger { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.2); color:#f87171; }
+    .btn-sm     { font-size:12px; padding:6px 14px; border-radius:8px; }
+    button.btn-green, button.btn-blue, button.btn-ghost, button.btn-danger {
+      cursor:pointer; border-radius:10px; font-size:13px; font-weight:600; padding:8px 16px;
+      font-family:inherit; transition:opacity .15s,transform .12s; border:none;
     }
-    h1 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
-    h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); display: inline-block; }
-    h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 14px; }
+    button.btn-green:hover:not(:disabled), button.btn-blue:hover:not(:disabled),
+    button.btn-ghost:hover:not(:disabled), button.btn-danger:hover:not(:disabled) { opacity:.82; transform:translateY(-1px); }
+    button:disabled { opacity:.4; cursor:not-allowed; }
+    .btn-copy { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1); color:#e2e8f0; cursor:pointer; border-radius:8px; font-size:12px; font-weight:600; padding:6px 14px; font-family:inherit; }
 
-    .layout { max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
-    header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
-
-    /* badges */
-    .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
-    .badge.idle      { background: #21262d; color: var(--muted); }
-    .badge.starting  { background: #1f2d3d; color: var(--blue); }
-    .badge.waiting   { background: #2d1f00; color: var(--warn); animation: pulse 1.5s infinite; }
-    .badge.logged_in { background: #0d2918; color: var(--green); }
-    .badge.scraping  { background: #0d2918; color: var(--green); animation: pulse 1.2s infinite; }
-    .badge.training  { background: #1f1260; color: #a5a0f7; animation: pulse 1.2s infinite; }
-    .badge.listening { background: #0d2918; color: var(--green); animation: pulse 2s infinite; }
-    .badge.done      { background: #0d2918; color: var(--green); }
-    .badge.error     { background: #2d0d0d; color: var(--danger); }
-    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
-
-    .phase-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
-    .phase-msg { color: var(--muted); font-size: 12px; }
-
-    .progress-wrap { background: #21262d; border-radius: 4px; height: 6px; overflow: hidden; }
-    .progress-bar  { height: 100%; background: var(--green); transition: width .4s; width: 0%; }
-    .current-chat  { font-size: 11px; color: var(--muted); min-height: 16px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-    .stats { display: flex; gap: 28px; margin-top: 16px; flex-wrap: wrap; }
-    .stat .num { font-size: 26px; font-weight: 700; }
-    .stat .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-
-    button {
-      cursor: pointer; border: none; border-radius: 6px;
-      font-size: 13px; font-weight: 600; padding: 8px 16px;
-      transition: opacity .15s;
-    }
-    button:disabled { opacity: .4; cursor: not-allowed; }
-    button:not(:disabled):hover { opacity: .82; }
-    .btn-green  { background: var(--green); color: #000; }
-    .btn-blue   { background: #1f3d5c; border: 1px solid #2d5a8e; color: var(--blue); }
-    .btn-ghost  { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .btn-danger { background: #2d0d0d; border: 1px solid #5a1d1d; color: var(--danger); }
-    .btn-copy   { background: #21262d; color: var(--text); }
-    .btn-sm     { padding: 5px 12px; font-size: 12px; }
-
-    textarea {
-      width: 100%; background: #21262d; border: 1px solid var(--border);
-      color: var(--text); border-radius: 6px; padding: 10px 12px;
-      font-size: 14px; font-family: inherit; resize: vertical; outline: none;
-    }
-    textarea:focus { border-color: var(--green); }
-
-    .reply-box {
-      background: #0d2918; border: 1px solid #1a4d2e; border-radius: 6px;
-      padding: 12px 14px; margin-top: 12px; white-space: pre-wrap; line-height: 1.6;
-    }
-    .reply-box.hidden { display: none; }
-
-    .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-
-    .edit-wrap { display: none; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
-    .edit-wrap.open { display: block; }
-
-    /* auto-reply queue cards */
-    .reply-card {
-      background: #0d1117; border: 1px solid var(--border);
-      border-radius: 8px; padding: 16px;
-      border-left: 3px solid var(--green);
-    }
-    .reply-card-header {
-      display: flex; justify-content: space-between; align-items: flex-start;
-      margin-bottom: 10px;
-    }
-    .reply-sender { font-weight: 700; font-size: 14px; }
-    .reply-chat   { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .reply-time   { font-size: 11px; color: var(--muted); white-space: nowrap; }
-
-    .context-toggle {
-      font-size: 11px; color: var(--blue); cursor: pointer;
-      background: none; border: none; padding: 0; margin-bottom: 6px;
-    }
-    .context-block {
-      background: #161b22; border: 1px solid var(--border);
-      border-radius: 4px; padding: 8px 10px; margin-bottom: 8px;
-      font-size: 12px; line-height: 1.8; display: none;
-    }
-    .context-block.open { display: block; }
-    .ctx-me    { color: var(--green); }
-    .ctx-other { color: var(--text); }
-
-    .incoming-text {
-      font-size: 13px; padding: 8px 10px; margin-bottom: 10px;
-      background: #1f2d3d; border-radius: 4px; border-left: 2px solid var(--blue);
-    }
-    .draft-text {
-      background: #0d2918; border-radius: 4px; padding: 8px 10px;
-      font-size: 13px; margin-bottom: 10px; white-space: pre-wrap;
-    }
-
-    /* pending draft cards (Baileys-era) */
-    .draft-card { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
-    .draft-meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
-    .draft-incoming { margin-bottom: 8px; }
-    .draft-reply { background: #0d2918; border-radius: 4px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
-
-    .toast {
-      position: fixed; bottom: 20px; right: 20px;
-      background: #1f2d3d; border: 1px solid #30363d; color: var(--blue);
-      padding: 10px 18px; border-radius: 8px; font-size: 13px;
-      opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999;
-    }
-    .toast.show { opacity: 1; }
-
-    /* manual fallback modal */
-    .modal-overlay {
-      display: none; position: fixed; inset: 0;
-      background: rgba(0,0,0,.72); z-index: 1000;
-      align-items: center; justify-content: center;
-    }
-    .modal-overlay.open { display: flex; }
-    .modal-box {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: 12px; padding: 24px; max-width: 480px; width: 90%;
-      box-shadow: 0 20px 60px rgba(0,0,0,.6);
-    }
-    .modal-box h3 { font-size: 16px; margin-bottom: 6px; }
-    .modal-box p  { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
-    .modal-reply  {
-      background: #0d2918; border: 1px solid #1a4d2e; border-radius: 6px;
-      padding: 12px; margin-bottom: 14px; font-size: 14px;
-      white-space: pre-wrap; word-break: break-word; user-select: all;
-    }
-    .modal-error  { font-size: 11px; color: var(--warn); margin-bottom: 12px; }
-    .modal-chat   { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
-    .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-    .listener-controls { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
-    .listener-stat { font-size: 11px; color: var(--muted); }
-    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-                 display: inline-block; animation: pulse 1.5s infinite; margin-right: 6px; }
-    .pulse-dot.off { background: var(--muted); animation: none; }
-
-    .new-badge {
-      display: inline-block; background: var(--danger); color: #fff;
-      border-radius: 20px; font-size: 10px; font-weight: 700;
-      padding: 2px 7px; margin-left: 8px; vertical-align: middle;
-      animation: pulse 1.5s infinite;
-    }
+    /* ── Mobile sidebar overlay ── */
+    #sideOverlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:39; }
+    #sideOverlay.open { display:block; }
   </style>
 </head>
-<body>
-<div class="layout">
 
-  <header>
-    <h1><span class="dot"></span> WA AI Assistant</h1>
-    <div style="display:flex;align-items:center;gap:16px">
-      <span id="userBadge" style="font-size:12px;color:var(--muted)"></span>
-      <a href="/upload.html" style="color:var(--muted);font-size:12px;text-decoration:none">Upload ↗</a>
-      <button class="btn-ghost btn-sm" onclick="logout()" style="font-size:11px;padding:4px 10px">Log out</button>
+<body class="h-screen bg-[#030712] text-slate-100 flex overflow-hidden">
+
+<!-- ═══════════════════════════════════════════════════════════ SIDEBAR ══ -->
+<aside id="sidebar"
+  class="fixed left-0 top-0 h-full w-64 bg-[#050810] border-r border-white/[0.055] flex flex-col z-40
+         -translate-x-full lg:translate-x-0 transition-transform duration-300">
+
+  <!-- Brand -->
+  <div class="px-5 pt-6 pb-5 border-b border-white/[0.05]">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-green-500 flex items-center justify-center shadow-lg shadow-green-500/40 flex-shrink-0">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="white"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-1.5 13.5v-9l7 4.5-7 4.5z"/></svg>
+      </div>
+      <div>
+        <p class="text-[14px] font-bold text-white leading-none">AI Twin</p>
+        <p class="text-[10px] text-slate-500 mt-0.5">WhatsApp Assistant</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- User section -->
+  <div class="px-5 py-4 border-b border-white/[0.05]">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-full bg-gradient-to-br from-violet-500/25 to-blue-500/25 border border-white/10 flex items-center justify-center text-[12px] font-bold text-slate-300 flex-shrink-0">
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M10 8a3 3 0 100-6 3 3 0 000 6zM3.465 14.493a1.23 1.23 0 00.41 1.412A9.957 9.957 0 0010 18c2.31 0 4.438-.784 6.131-2.1.43-.333.604-.903.408-1.41a7.002 7.002 0 00-13.074.003z"/></svg>
+      </div>
+      <div class="min-w-0">
+        <p id="userBadge" class="text-[13px] font-semibold text-slate-200 truncate"></p>
+        <div class="flex items-center gap-1.5 mt-0.5">
+          <span id="waStatusDot" class="wa-dot-off"></span>
+          <span id="waStatusLabel" class="text-[10px] text-slate-500">Not connected</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Nav -->
+  <nav class="flex-1 px-3 py-4 space-y-0.5">
+    <a href="#" class="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-white/[0.06] text-slate-200 text-[13px] font-medium group">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" class="text-green-500 flex-shrink-0">
+        <path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zm6-4a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zm6-3a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z"/>
+      </svg>
+      Dashboard
+    </a>
+    <a href="/qr.html" target="_blank" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 text-[13px] font-medium transition-colors">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" class="flex-shrink-0">
+        <path fill-rule="evenodd" d="M3 4a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1V4zm2 2V5h1v1H5zM3 13a1 1 0 011-1h3a1 1 0 011 1v3a1 1 0 01-1 1H4a1 1 0 01-1-1v-3zm2 2v-1h1v1H5zM13 3a1 1 0 00-1 1v3a1 1 0 001 1h3a1 1 0 001-1V4a1 1 0 00-1-1h-3zm1 2v1h1V5h-1zM11 13a1 1 0 012 0v1h1a1 1 0 110 2h-1v1a1 1 0 11-2 0v-1h-1a1 1 0 110-2h1v-1zm4-2a1 1 0 100 2 1 1 0 000-2z" clip-rule="evenodd"/>
+      </svg>
+      Scan QR
+    </a>
+    <a href="/upload.html" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:bg-white/[0.04] hover:text-slate-200 text-[13px] font-medium transition-colors">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" class="flex-shrink-0">
+        <path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/>
+      </svg>
+      Upload Chat
+    </a>
+  </nav>
+
+  <!-- Style sample count -->
+  <div class="px-5 py-3 border-t border-white/[0.05]">
+    <div class="flex items-center justify-between">
+      <span class="text-[11px] text-slate-500">Style samples</span>
+      <span id="statSamples" class="text-[13px] font-bold text-slate-300">0</span>
+    </div>
+    <div class="mt-1.5 h-[3px] bg-white/[0.06] rounded-full overflow-hidden">
+      <div id="sampleBar" class="h-full bg-green-500/50 rounded-full transition-all duration-500" style="width:0%"></div>
+    </div>
+  </div>
+
+  <!-- Logout -->
+  <div class="px-4 pb-5 pt-2">
+    <button onclick="logout()"
+      class="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-slate-500 hover:bg-red-500/10 hover:text-red-400 text-[13px] font-medium transition-colors">
+      <svg width="15" height="15" viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd" d="M3 4.25A2.25 2.25 0 015.25 2h5.5A2.25 2.25 0 0113 4.25v2a.75.75 0 01-1.5 0v-2a.75.75 0 00-.75-.75h-5.5a.75.75 0 00-.75.75v11.5c0 .414.336.75.75.75h5.5a.75.75 0 00.75-.75v-2a.75.75 0 011.5 0v2A2.25 2.25 0 0110.75 18h-5.5A2.25 2.25 0 013 15.75V4.25z" clip-rule="evenodd"/>
+        <path fill-rule="evenodd" d="M19 10a.75.75 0 00-.75-.75H8.704l1.048-.943a.75.75 0 10-1.004-1.114l-2.5 2.25a.75.75 0 000 1.114l2.5 2.25a.75.75 0 101.004-1.114l-1.048-.943h9.546A.75.75 0 0019 10z" clip-rule="evenodd"/>
+      </svg>
+      Log out
+    </button>
+  </div>
+</aside>
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
+
+<div id="sideOverlay" onclick="closeSidebar()"></div>
+
+<!-- ══════════════════════════════════════════════════════ MAIN CONTENT ══ -->
+<div class="flex-1 flex flex-col min-h-0 lg:ml-64">
+
+  <!-- Mobile top bar -->
+  <header class="lg:hidden flex items-center justify-between px-4 py-3 bg-[#050810] border-b border-white/[0.05] flex-shrink-0 z-30">
+    <button onclick="openSidebar()" class="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.06]">
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M2 4.75A.75.75 0 012.75 4h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 4.75zm0 10.5a.75.75 0 01.75-.75h7.5a.75.75 0 010 1.5h-7.5a.75.75 0 01-.75-.75zM2 10a.75.75 0 01.75-.75h14.5a.75.75 0 010 1.5H2.75A.75.75 0 012 10z" clip-rule="evenodd"/></svg>
+    </button>
+    <span class="text-sm font-bold text-white">AI Twin</span>
+    <div class="flex items-center gap-2">
+      <span id="waStatusDotMobile" class="wa-dot-off"></span>
     </div>
   </header>
 
-  <!-- Auto-reply listener card -->
-  <div class="card">
-    <h2>Auto-Reply Listener</h2>
-    <div class="phase-row">
-      <span class="badge idle" id="listenerBadge">Idle</span>
-      <span class="phase-msg" id="listenerMsg">Not running</span>
-    </div>
+  <!-- Scrollable content -->
+  <main class="flex-1 overflow-y-auto p-4 lg:p-7">
+    <div class="max-w-4xl mx-auto space-y-5">
 
-    <div class="stats">
-      <div class="stat">
-        <div class="num" id="statProcessed">0</div>
-        <div class="lbl">Messages caught</div>
+      <!-- ── Stats row ── -->
+      <div class="grid grid-cols-3 gap-3 lg:gap-4">
+        <div class="glass-card p-4 lg:p-5">
+          <p class="sec-label mb-2">Messages caught</p>
+          <p id="statProcessed" class="text-2xl lg:text-3xl font-extrabold text-white">0</p>
+        </div>
+        <div class="glass-card p-4 lg:p-5">
+          <p class="sec-label mb-2">In queue</p>
+          <p id="statQueued" class="text-2xl lg:text-3xl font-extrabold text-white">0</p>
+        </div>
+        <div class="glass-card p-4 lg:p-5">
+          <p class="sec-label mb-2">Style samples</p>
+          <p class="text-2xl lg:text-3xl font-extrabold text-white" id="statSamplesTop">0</p>
+        </div>
       </div>
-      <div class="stat">
-        <div class="num" id="statQueued">0</div>
-        <div class="lbl">In queue</div>
+
+      <!-- ── Listener card ── -->
+      <div class="glass-card p-5 lg:p-6">
+        <div class="flex items-start justify-between mb-4 flex-wrap gap-3">
+          <div>
+            <p class="sec-label mb-2">Auto-Reply Listener</p>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span class="badge idle" id="listenerBadge">Idle</span>
+              <span class="text-slate-400 text-[12px]" id="listenerMsg">Not running</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnListen" onclick="startListener()"
+              class="flex items-center gap-2 bg-green-500 hover:bg-green-400 text-black text-[13px] font-bold px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-green-500/25 hover:shadow-green-500/40 disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none">
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              Start Listener
+            </button>
+            <button id="btnStopListen" onclick="stopListener()" disabled
+              class="text-[13px] font-semibold px-4 py-2.5 rounded-xl bg-white/[0.05] border border-white/[0.08] text-slate-400 hover:bg-white/[0.08] hover:text-slate-200 transition-all disabled:opacity-30 disabled:cursor-not-allowed">
+              Stop
+            </button>
+          </div>
+        </div>
+        <p class="text-slate-500 text-[12px]" id="listenerHint">
+          Watches WhatsApp for new DMs and queues AI-drafted replies below.
+          If not logged in, a Chrome window opens — scan QR at <a href="/qr.html" target="_blank" class="text-green-500/70 hover:text-green-400">qr.html</a>.
+        </p>
       </div>
-    </div>
 
-    <div class="listener-controls">
-      <button class="btn-green" id="btnListen" onclick="startListener()">Start Listener</button>
-      <button class="btn-ghost btn-sm" id="btnStopListen" onclick="stopListener()" disabled>Stop</button>
-      <span class="listener-stat" id="listenerHint">
-        Start the listener to watch WhatsApp for incoming messages and auto-generate replies.
-      </span>
-    </div>
-    <p style="color:var(--muted);font-size:11px;margin-top:8px">
-      If WhatsApp isn't open yet, a Chrome window will launch — scan QR once, then it stays logged in.
-    </p>
-  </div>
+      <!-- ── Reply Queue ── -->
+      <div class="glass-card p-5 lg:p-6">
+        <div class="flex items-center justify-between mb-5">
+          <div class="flex items-center gap-2">
+            <p class="sec-label">Reply Queue</p>
+            <span id="queueBadge"></span>
+          </div>
+          <button onclick="loadReplyQueue()"
+            class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-300 transition-colors">
+            <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.989a.75.75 0 00-.75.75v4.242a.75.75 0 001.5 0v-2.43l.31.31a7 7 0 0011.712-3.138.75.75 0 00-1.449-.39zm1.23-3.723a.75.75 0 00.219-.53V2.929a.75.75 0 00-1.5 0V5.36l-.31-.31A7 7 0 003.239 8.188a.75.75 0 101.448.389A5.5 5.5 0 0113.89 6.11l.311.31h-2.432a.75.75 0 000 1.5h4.243a.75.75 0 00.53-.219z" clip-rule="evenodd"/></svg>
+            Refresh
+          </button>
+        </div>
 
-  <!-- Auto-reply queue card -->
-  <div class="card">
-    <h2>
-      Reply Queue
-      <span id="queueBadge"></span>
-    </h2>
-    <div id="replyQueue" style="display:flex;flex-direction:column;gap:12px">
-      <p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>
-    </div>
-    <button class="btn-ghost btn-sm" style="margin-top:14px" onclick="loadReplyQueue()">Refresh</button>
-  </div>
-
-  <!-- Scraper card -->
-  <div class="card">
-    <h2>Chat Scraper <span style="color:var(--muted);font-weight:400;text-transform:none;font-size:11px">(run once to build style profile)</span></h2>
-    <div class="phase-row">
-      <span class="badge idle" id="phaseBadge">Idle</span>
-      <span class="phase-msg" id="phaseMsg">Ready to start</span>
-    </div>
-    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
-    <div class="current-chat" id="currentChat"></div>
-
-    <div class="stats">
-      <div class="stat"><div class="num" id="statScraped">0</div><div class="lbl">Chats scraped</div></div>
-      <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Total found</div></div>
-      <div class="stat"><div class="num" id="statSamples">0</div><div class="lbl">Style samples</div></div>
-    </div>
-
-    <div style="margin-top:18px;display:flex;gap:10px;align-items:center">
-      <button class="btn-ghost" id="btnStart" onclick="startScraper()">Scrape All Chats</button>
-      <button class="btn-ghost btn-sm" onclick="refreshSampleCount()">Refresh count</button>
-    </div>
-    <p style="color:var(--muted);font-size:11px;margin-top:8px">
-      Scrapes all chats to build your style profile. Only needed once (or to refresh).
-    </p>
-  </div>
-
-  <!-- Test reply card -->
-  <div class="card">
-    <h2>Test Reply Generation <span style="color:var(--muted);font-weight:400;text-transform:none;font-size:12px">(Ctrl+Enter)</span></h2>
-    <textarea id="testInput" rows="3" placeholder="Type an incoming message…"></textarea>
-    <div class="action-row">
-      <button class="btn-green" id="btnGen" onclick="generateReply()">Generate Reply</button>
-      <button class="btn-ghost btn-sm" id="btnEdit" onclick="toggleEdit()" style="display:none">Edit</button>
-      <button class="btn-copy  btn-sm" id="btnCopy" onclick="copyReply()"  style="display:none">Copy</button>
-      <button class="btn-green btn-sm" id="btnLearn" onclick="learnReply()" style="display:none">✓ Approve &amp; Learn</button>
-    </div>
-    <div class="reply-box hidden" id="replyBox"></div>
-    <div class="edit-wrap" id="editWrap">
-      <textarea id="editInput" rows="3" placeholder="Edit the reply…"></textarea>
-      <div style="display:flex;gap:8px;margin-top:8px">
-        <button class="btn-green btn-sm" onclick="saveEdit()">Save &amp; Learn</button>
-        <button class="btn-ghost btn-sm" onclick="cancelEdit()">Cancel</button>
+        <div id="replyQueue" class="space-y-3">
+          <div class="flex flex-col items-center justify-center py-12 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-3">
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" class="text-slate-600"><path d="M3.505 2.365A41.369 41.369 0 019 2c1.863 0 3.697.124 5.495.365 1.247.167 2.318.89 2.882 1.94A3.49 3.49 0 0117 5.93v9.141c0 .74-.4 1.424-1.053 1.802-.652.377-1.452.387-2.117.027L12 15l-1.83.97a2.494 2.494 0 01-2.34 0L6 15l-1.83.97c-.665.36-1.465.35-2.117-.027A2.003 2.003 0 012 15.07V5.93a3.49 3.49 0 01.623-1.625 3.236 3.236 0 012.882-1.94z"/></svg>
+            </div>
+            <p class="text-slate-500 text-[13px]">No pending replies</p>
+            <p class="text-slate-600 text-[12px] mt-1">New messages will appear here automatically</p>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Legacy pending approvals (Baileys-era drafts) -->
-  <div class="card" id="legacyCard" style="display:none">
-    <h2>Legacy Pending Approvals <span id="pendingBadge" style="color:var(--green);font-weight:700"></span></h2>
-    <div id="pendingList" style="display:flex;flex-direction:column;gap:10px">
-      <p style="color:var(--muted);font-size:13px">No pending replies.</p>
-    </div>
-    <button class="btn-ghost btn-sm" style="margin-top:14px" onclick="loadPending()">Refresh</button>
-  </div>
+      <!-- ── Scraper + Test Reply grid ── -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
+        <!-- Scraper -->
+        <div class="glass-card p-5 lg:p-6">
+          <div class="flex items-start justify-between mb-5">
+            <div>
+              <p class="sec-label mb-2">Chat Scraper</p>
+              <p class="text-slate-500 text-[11px]">Build your style profile from chat history</p>
+            </div>
+            <span class="badge idle" id="phaseBadge">Idle</span>
+          </div>
+
+          <!-- Circular progress ring + stats -->
+          <div class="flex items-center gap-6 mb-5">
+            <div class="relative flex-shrink-0">
+              <svg class="w-[88px] h-[88px] -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.05)" stroke-width="7"/>
+                <circle id="progressRing" cx="50" cy="50" r="42" fill="none"
+                        stroke="#22c55e" stroke-width="7" stroke-linecap="round"
+                        stroke-dasharray="263.89" stroke-dashoffset="263.89"/>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="ringPct" class="text-[15px] font-extrabold text-white">0%</span>
+              </div>
+              <!-- Hidden legacy progress bar (JS still updates it) -->
+              <div id="progressBar" style="display:none;width:0%"></div>
+            </div>
+            <div class="space-y-2">
+              <div>
+                <p class="text-[10px] text-slate-500 uppercase tracking-wider">Scraped</p>
+                <p id="statScraped" class="text-xl font-bold text-white">0</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-slate-500 uppercase tracking-wider">Total</p>
+                <p id="statTotal" class="text-xl font-bold text-white">0</p>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-slate-400 text-[12px] mb-1" id="phaseMsg">Ready to start</p>
+          <p class="text-slate-500 text-[11px] mb-5 truncate min-h-[16px]" id="currentChat"></p>
+
+          <div class="flex gap-2">
+            <button id="btnStart" onclick="startScraper()"
+              class="flex-1 flex items-center justify-center gap-2 bg-white/[0.05] border border-white/[0.1] hover:bg-white/[0.08] hover:border-white/[0.16] text-slate-200 text-[13px] font-semibold py-2.5 rounded-xl transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+              Scrape All Chats
+            </button>
+            <button onclick="refreshSampleCount()"
+              class="p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08] text-slate-500 hover:text-slate-300 hover:bg-white/[0.07] transition-all" title="Refresh sample count">
+              <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M15.312 11.424a5.5 5.5 0 01-9.201 2.466l-.312-.311h2.433a.75.75 0 000-1.5H3.989a.75.75 0 00-.75.75v4.242a.75.75 0 001.5 0v-2.43l.31.31a7 7 0 0011.712-3.138.75.75 0 00-1.449-.39zm1.23-3.723a.75.75 0 00.219-.53V2.929a.75.75 0 00-1.5 0V5.36l-.31-.31A7 7 0 003.239 8.188a.75.75 0 101.448.389A5.5 5.5 0 0113.89 6.11l.311.31h-2.432a.75.75 0 000 1.5h4.243a.75.75 0 00.53-.219z" clip-rule="evenodd"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Test Reply -->
+        <div class="glass-card p-5 lg:p-6">
+          <p class="sec-label mb-2">Test Reply</p>
+          <p class="text-slate-500 text-[11px] mb-4">Try the AI on any message <span class="text-slate-600">(Ctrl+Enter)</span></p>
+
+          <textarea id="testInput" class="field-area mb-3" rows="3" placeholder="Type an incoming message…"></textarea>
+
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button id="btnGen" onclick="generateReply()"
+              class="flex-1 flex items-center justify-center gap-1.5 bg-green-500 hover:bg-green-400 text-black text-[12px] font-bold py-2.5 rounded-xl transition-all shadow-md shadow-green-500/25 disabled:opacity-40 disabled:cursor-not-allowed">
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="currentColor"><path d="M11.983 1.907a.75.75 0 00-1.292-.657l-8.5 9.5A.75.75 0 002.75 12h6.572l-1.305 6.093a.75.75 0 001.292.657l8.5-9.5A.75.75 0 0017.25 8h-6.572l1.305-6.093z"/></svg>
+              Generate Reply
+            </button>
+            <button id="btnEdit"  onclick="toggleEdit()"  style="display:none" class="btn-ghost btn-sm">Edit</button>
+            <button id="btnCopy"  onclick="copyReply()"   style="display:none" class="btn-copy btn-sm">Copy</button>
+            <button id="btnLearn" onclick="learnReply()"  style="display:none" class="btn-green btn-sm">✓ Learn</button>
+          </div>
+
+          <div class="reply-box hidden bg-green-500/[0.08] border border-green-500/20 rounded-xl p-3.5 text-[13px] text-green-100 leading-relaxed whitespace-pre-wrap" id="replyBox"></div>
+
+          <div class="edit-wrap mt-3 pt-3 border-t border-white/[0.06]" id="editWrap">
+            <textarea id="editInput" class="field-area mb-2" rows="3" placeholder="Edit the reply…"></textarea>
+            <div class="flex gap-2">
+              <button class="btn-green btn-sm flex-1" onclick="saveEdit()">Save &amp; Learn</button>
+              <button class="btn-ghost btn-sm" onclick="cancelEdit()">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /grid -->
+
+      <!-- ── Legacy card (hidden by default) ── -->
+      <div class="glass-card p-5 lg:p-6" id="legacyCard" style="display:none">
+        <p class="sec-label mb-1">Legacy Approvals <span id="pendingBadge" class="text-green-500 font-bold normal-case text-[13px]"></span></p>
+        <p class="text-slate-500 text-[11px] mb-4">Baileys-era pending drafts</p>
+        <div id="pendingList" class="space-y-3">
+          <p class="text-slate-500 text-[13px]">No pending replies.</p>
+        </div>
+        <button class="btn-ghost btn-sm mt-4" onclick="loadPending()">Refresh</button>
+      </div>
+
+    </div><!-- /max-w -->
+  </main>
 </div>
+<!-- ═══════════════════════════════════════════════════════════════════════ -->
 
 <!-- Manual send fallback modal -->
 <div class="modal-overlay" id="manualModal">
-  <div class="modal-box">
-    <h3>Send manually</h3>
-    <p>Auto-send failed. Open WhatsApp, find the chat below, and paste the reply.</p>
-    <div class="modal-chat" id="modalChat"></div>
-    <div class="modal-reply" id="modalReply"></div>
-    <div class="modal-error" id="modalError"></div>
-    <div class="modal-actions">
-      <button class="btn-green btn-sm" onclick="copyModalReply()">Copy to clipboard</button>
+  <div class="w-full max-w-md bg-[#0b0f1c] border border-white/[0.08] rounded-2xl p-6 shadow-2xl">
+    <h3 class="text-[16px] font-bold text-white mb-1">Send manually</h3>
+    <p class="text-slate-400 text-[13px] mb-5">Auto-send failed. Open WhatsApp, find the chat, and paste the reply.</p>
+    <p class="text-[11px] text-slate-500 mb-2" id="modalChat"></p>
+    <div class="bg-green-500/[0.08] border border-green-500/20 rounded-xl p-3.5 mb-2 text-[13px] text-green-100 whitespace-pre-wrap word-break-all user-select-all" id="modalReply"></div>
+    <p class="text-[11px] text-amber-400 mb-4 min-h-[16px]" id="modalError"></p>
+    <div class="flex flex-wrap gap-2">
+      <button class="btn-green btn-sm flex-1" onclick="copyModalReply()">Copy to clipboard</button>
       <button class="btn-blue btn-sm" onclick="markManualSent()">I sent it — mark as sent</button>
       <button class="btn-ghost btn-sm" onclick="closeModal()">Cancel</button>
     </div>
@@ -305,10 +416,43 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- ═══════════════════════════════════════════════════════════ SCRIPT ══ -->
 <script>
-const MY_NAME = '';  // filled from env if needed, left blank — server handles it
+const MY_NAME = '';
 
-// ── SSE ──────────────────────────────────────────────────────────────────────
+// ── Mobile sidebar ────────────────────────────────────────────────────────────
+function openSidebar() {
+  document.getElementById('sidebar').classList.remove('-translate-x-full');
+  document.getElementById('sideOverlay').classList.add('open');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.add('-translate-x-full');
+  document.getElementById('sideOverlay').classList.remove('open');
+}
+
+// ── Mirror statSamples to both the sidebar and the top stats card ─────────────
+const _origGetElem = document.getElementById.bind(document);
+function syncSampleCount(n) {
+  const s1 = document.getElementById('statSamples');
+  const s2 = document.getElementById('statSamplesTop');
+  const bar = document.getElementById('sampleBar');
+  if (s1) s1.textContent = n;
+  if (s2) s2.textContent = n;
+  if (bar) bar.style.width = Math.min(100, (n / 200) * 100) + '%';
+}
+
+// ── Progress ring update ──────────────────────────────────────────────────────
+setInterval(() => {
+  const ring = document.getElementById('progressRing');
+  const bar  = document.getElementById('progressBar');
+  const pct  = document.getElementById('ringPct');
+  if (!ring || !bar) return;
+  const p = parseFloat(bar.style.width) || 0;
+  ring.style.strokeDashoffset = 263.89 * (1 - p / 100);
+  if (pct) pct.textContent = Math.round(p) + '%';
+}, 250);
+
+// ── SSE ───────────────────────────────────────────────────────────────────────
 function connectSSE() {
   const es = new EventSource('/scrape/events');
   es.addEventListener('state',          e => renderScraperState(JSON.parse(e.data)));
@@ -317,7 +461,6 @@ function connectSSE() {
   es.addEventListener('reply_update',   e => onReplyUpdate(JSON.parse(e.data)));
   es.onerror = () => {
     es.close();
-    // If session expired, go back to setup
     fetch('/api/me').then(r => { if (!r.ok) window.location = '/setup'; });
     setTimeout(connectSSE, 3000);
   };
@@ -327,7 +470,7 @@ function connectSSE() {
 const SCRAPER_PHASES = {
   idle:       ['Idle',        'Ready'],
   starting:   ['Starting',    'Launching Chrome…'],
-  waiting_qr: ['Waiting QR',  'Scan the QR code in the Chrome window'],
+  waiting_qr: ['Waiting QR',  'Scan the QR code — go to /qr.html'],
   logged_in:  ['Logged in',   'Preparing chat list…'],
   scraping:   ['Scraping',    'Extracting messages…'],
   training:   ['Training',    'Building style profile…'],
@@ -351,23 +494,23 @@ function renderScraperState(s) {
     s.phase === 'scraping' && s.currentChat ? '↳ ' + s.currentChat : '';
 
   document.getElementById('statScraped').textContent = s.scrapedChats  || 0;
-  document.getElementById('statTotal').textContent   = s.totalChats     || 0;
-  document.getElementById('statSamples').textContent = s.trainedSamples || 0;
+  document.getElementById('statTotal').textContent   = s.totalChats    || 0;
+  syncSampleCount(s.trainedSamples || 0);
 
   const busy = ['starting','waiting_qr','logged_in','scraping','training'].includes(s.phase);
-  const btn = document.getElementById('btnStart');
-  btn.disabled = busy;
-  btn.textContent = busy ? 'In progress…' : 'Scrape All Chats';
+  const btn  = document.getElementById('btnStart');
+  btn.disabled    = busy;
+  btn.textContent = busy ? 'In progress…' : '▶  Scrape All Chats';
   if (s.phase === 'done') refreshSampleCount();
 }
 
 // ── Listener state ────────────────────────────────────────────────────────────
 const LISTENER_PHASES = {
-  idle:        ['Idle',          'Not running'],
-  starting:    ['Starting',      'Launching Chrome…'],
-  waiting_qr:  ['Waiting QR',    'Scan QR in the Chrome window to log in'],
-  listening:   ['Listening ●',   'Watching for new messages…'],
-  error:       ['Error',         ''],
+  idle:       ['Idle',        'Not running'],
+  starting:   ['Starting',    'Launching Chrome…'],
+  waiting_qr: ['Waiting QR',  'Scan QR at /qr.html'],
+  listening:  ['Listening ●', 'Watching for new messages…'],
+  error:      ['Error',       ''],
 };
 
 function renderListenerState(s) {
@@ -382,9 +525,18 @@ function renderListenerState(s) {
   document.getElementById('statProcessed').textContent = s.processed || 0;
 
   const running = s.phase === 'listening' || s.phase === 'starting' || s.phase === 'waiting_qr';
-  document.getElementById('btnListen').disabled    = running;
+  document.getElementById('btnListen').disabled     = running;
   document.getElementById('btnStopListen').disabled = !running;
   document.getElementById('btnListen').textContent  = running ? 'Running…' : 'Start Listener';
+
+  // Sidebar WA dot
+  const dot1  = document.getElementById('waStatusDot');
+  const dot2  = document.getElementById('waStatusDotMobile');
+  const lbl2  = document.getElementById('waStatusLabel');
+  const alive = s.phase === 'listening';
+  if (dot1)  dot1.className  = alive ? 'wa-dot-on' : 'wa-dot-off';
+  if (dot2)  dot2.className  = alive ? 'wa-dot-on' : 'wa-dot-off';
+  if (lbl2)  lbl2.textContent = alive ? 'Connected' : (running ? 'Connecting…' : 'Not connected');
 }
 
 // ── Listener controls ─────────────────────────────────────────────────────────
@@ -411,11 +563,11 @@ async function startScraper() {
 
 async function refreshSampleCount() {
   const r = await fetch('/api/style-count').then(r => r.json()).catch(() => ({}));
-  if (r.count !== undefined) document.getElementById('statSamples').textContent = r.count;
+  if (r.count !== undefined) syncSampleCount(r.count);
 }
 
 // ── Auto-reply queue ──────────────────────────────────────────────────────────
-let queueItems = {}; // id → data
+let queueItems = {};
 
 async function loadReplyQueue() {
   const data = await fetch('/replies/pending').then(r => r.json()).catch(() => []);
@@ -430,6 +582,13 @@ function onNewReply(d) {
   renderQueue(Object.values(queueItems));
   document.getElementById('statQueued').textContent = Object.values(queueItems).length;
   toast('📨 New message from ' + d.senderName);
+  // Animate the new card in using Motion if available
+  try {
+    const card = document.getElementById('rc-' + d.id);
+    if (card && window.Motion) {
+      Motion.animate(card, { opacity:[0,1], y:[16,0] }, { duration:.35, easing:[.16,1,.3,1] });
+    }
+  } catch {}
 }
 
 function onReplyUpdate(d) {
@@ -443,13 +602,19 @@ function onReplyUpdate(d) {
     const card = document.getElementById('rc-' + d.id);
     if (card) card.remove();
     const queue = document.getElementById('replyQueue');
-    if (queue && !queue.querySelector('.reply-card')) {
-      queue.innerHTML = '<p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>';
+    if (queue && !queue.querySelector('.rc-card')) {
+      queue.innerHTML = `
+        <div class="flex flex-col items-center justify-center py-12 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-3">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" class="text-slate-600"><path d="M3.505 2.365A41.369 41.369 0 019 2c1.863 0 3.697.124 5.495.365 1.247.167 2.318.89 2.882 1.94A3.49 3.49 0 0117 5.93v9.141c0 .74-.4 1.424-1.053 1.802-.652.377-1.452.387-2.117.027L12 15l-1.83.97a2.494 2.494 0 01-2.34 0L6 15l-1.83.97c-.665.36-1.465.35-2.117-.027A2.003 2.003 0 012 15.07V5.93a3.49 3.49 0 01.623-1.625 3.236 3.236 0 012.882-1.94z"/></svg>
+          </div>
+          <p class="text-slate-500 text-[13px]">No pending replies</p>
+          <p class="text-slate-600 text-[12px] mt-1">New messages will appear here automatically</p>
+        </div>`;
     }
   };
 
   if (d.status === 'sent') {
-    // Card already shows "✓ Sent!" from approveReply — let it stay visible briefly
     setTimeout(removeCard, 1800);
   } else {
     removeCard();
@@ -457,12 +622,19 @@ function onReplyUpdate(d) {
 }
 
 function renderQueue(items) {
-  const el = document.getElementById('replyQueue');
+  const el    = document.getElementById('replyQueue');
   const badge = document.getElementById('queueBadge');
 
   if (!items.length) {
-    el.innerHTML = '<p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>';
-    badge.textContent = '';
+    badge.innerHTML = '';
+    el.innerHTML = `
+      <div class="flex flex-col items-center justify-center py-12 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mb-3">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" class="text-slate-600"><path d="M3.505 2.365A41.369 41.369 0 019 2c1.863 0 3.697.124 5.495.365 1.247.167 2.318.89 2.882 1.94A3.49 3.49 0 0117 5.93v9.141c0 .74-.4 1.424-1.053 1.802-.652.377-1.452.387-2.117.027L12 15l-1.83.97a2.494 2.494 0 01-2.34 0L6 15l-1.83.97c-.665.36-1.465.35-2.117-.027A2.003 2.003 0 012 15.07V5.93a3.49 3.49 0 01.623-1.625 3.236 3.236 0 012.882-1.94z"/></svg>
+        </div>
+        <p class="text-slate-500 text-[13px]">No pending replies</p>
+        <p class="text-slate-600 text-[12px] mt-1">New messages will appear here automatically</p>
+      </div>`;
     return;
   }
 
@@ -473,47 +645,68 @@ function renderQueue(items) {
     try { context = JSON.parse(d.context || '[]'); } catch {}
 
     const ctxLines = context.map(m => {
-      const cls = m.sender.toLowerCase() === (d.sender_name || '').toLowerCase() ? 'ctx-other' : 'ctx-me';
-      const who = cls === 'ctx-me' ? 'Me' : esc(m.sender);
+      const isMe = m.sender.toLowerCase() !== (d.sender_name || '').toLowerCase();
+      const cls  = isMe ? 'ctx-me' : 'ctx-other';
+      const who  = isMe ? 'Me' : esc(m.sender);
       return `<div class="${cls}"><strong>${who}:</strong> ${esc(m.body)}</div>`;
     }).join('');
 
     const time = d.created_at
-      ? new Date(d.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      ? new Date(d.created_at * 1000).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })
       : '';
 
+    const initials = esc(d.sender_name || '?').charAt(0).toUpperCase();
+
     return `
-    <div class="reply-card" id="rc-${d.id}">
-      <div class="reply-card-header">
-        <div>
-          <div class="reply-sender">${esc(d.sender_name)}</div>
-          <div class="reply-chat">in ${esc(d.chat_name)}</div>
+    <div class="rc-card" id="rc-${d.id}">
+
+      <!-- Header -->
+      <div class="flex items-start justify-between mb-4">
+        <div class="flex items-center gap-3">
+          <div class="rc-avatar">${initials}</div>
+          <div>
+            <div class="font-semibold text-slate-100 text-[14px]">${esc(d.sender_name)}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">in ${esc(d.chat_name)}</div>
+          </div>
         </div>
-        <div class="reply-time">${time}</div>
+        <div class="text-[11px] text-slate-500 flex-shrink-0 ml-2">${time}</div>
       </div>
 
       ${ctxLines ? `
-        <button class="context-toggle" onclick="toggleCtx(${d.id})">▸ Show conversation context</button>
-        <div class="context-block" id="ctx-${d.id}">${ctxLines}</div>
+        <button class="ctx-toggle mb-2" onclick="toggleCtx(${d.id})">▸ Show context</button>
+        <div class="context-block bg-white/[0.03] border border-white/[0.07] rounded-xl p-3 mb-3 space-y-0.5" id="ctx-${d.id}">${ctxLines}</div>
       ` : ''}
 
-      <div class="incoming-text">${esc(d.incoming)}</div>
-
-      <div class="draft-text" id="rd-${d.id}">${esc(d.draft || '(generating…)')}</div>
-
-      <div class="action-row">
-        <button class="btn-green btn-sm" onclick="approveReply(${d.id})">Approve &amp; Send</button>
-        <button class="btn-blue  btn-sm" onclick="editReply(${d.id})">Edit</button>
-        <button class="btn-danger btn-sm" onclick="rejectReply(${d.id})">Reject</button>
+      <!-- Incoming -->
+      <div class="mb-3">
+        <span class="rc-incoming">${esc(d.incoming)}</span>
       </div>
 
-      <div class="edit-wrap" id="rew-${d.id}">
-        <textarea id="ret-${d.id}" rows="2" style="margin-top:8px">${esc(d.draft || '')}</textarea>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn-green btn-sm" onclick="sendEditedReply(${d.id})">Send Edited</button>
-          <button class="btn-ghost btn-sm" onclick="cancelReplyEdit(${d.id})">Cancel</button>
+      <!-- AI reply -->
+      <div class="mb-4 flex flex-col items-end">
+        <p class="rc-ai-label">AI Draft</p>
+        <span class="rc-draft" id="rd-${d.id}">${esc(d.draft || '(generating…)')}</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="action-row">
+        <button class="rc-btn rc-btn-approve" onclick="approveReply(${d.id})">
+          <svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd"/></svg>
+          Approve &amp; Send
+        </button>
+        <button class="rc-btn rc-btn-edit"    onclick="editReply(${d.id})">Edit</button>
+        <button class="rc-btn rc-btn-reject"  onclick="rejectReply(${d.id})">Reject</button>
+      </div>
+
+      <!-- Edit panel -->
+      <div class="edit-wrap mt-4 pt-4 border-t border-white/[0.06]" id="rew-${d.id}">
+        <textarea class="rc-edit-area mb-2" id="ret-${d.id}" rows="2">${esc(d.draft || '')}</textarea>
+        <div class="flex gap-2">
+          <button class="rc-btn rc-btn-approve" style="flex:1" onclick="sendEditedReply(${d.id})">Send Edited</button>
+          <button class="rc-btn rc-btn-reject" onclick="cancelReplyEdit(${d.id})">Cancel</button>
         </div>
       </div>
+
     </div>`;
   }).join('');
 }
@@ -523,24 +716,24 @@ function toggleCtx(id) {
   const btn = el.previousElementSibling;
   if (el.classList.contains('open')) {
     el.classList.remove('open');
-    btn.textContent = '▸ Show conversation context';
+    btn.textContent = '▸ Show context';
   } else {
     el.classList.add('open');
-    btn.textContent = '▾ Hide conversation context';
+    btn.textContent = '▾ Hide context';
   }
 }
 
 async function approveReply(id) {
-  const btn = event.target;
+  const btn = event.target.closest('button');
   btn.disabled = true; btn.textContent = 'Sending…';
-  const r = await fetch('/reply/approve/' + id, { method: 'POST' });
+  const r = await fetch('/reply/approve/' + id, { method:'POST' });
   const d = await r.json();
   if (d.ok) {
     const card = document.getElementById('rc-' + id);
     if (card) {
       card.style.borderLeftColor = 'var(--green)';
       const actionRow = btn.closest('.action-row');
-      if (actionRow) actionRow.innerHTML = '<span style="color:var(--green);font-weight:700;font-size:13px">✓ Sent!</span>';
+      if (actionRow) actionRow.innerHTML = '<span style="color:var(--green);font-weight:700;font-size:13px;display:flex;align-items:center;gap:6px"><svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 01.143 1.052l-8 10.5a.75.75 0 01-1.127.075l-4.5-4.5a.75.75 0 011.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 011.05-.143z" clip-rule="evenodd"/></svg> Sent!</span>';
     }
     toast('Sent ✓');
   } else {
@@ -550,25 +743,20 @@ async function approveReply(id) {
 }
 
 async function rejectReply(id) {
-  await fetch('/reply/reject/' + id, { method: 'POST' });
+  await fetch('/reply/reject/' + id, { method:'POST' });
   toast('Rejected');
 }
 
-function editReply(id) {
-  document.getElementById('rew-' + id).classList.add('open');
-}
-
-function cancelReplyEdit(id) {
-  document.getElementById('rew-' + id).classList.remove('open');
-}
+function editReply(id)       { document.getElementById('rew-' + id).classList.add('open'); }
+function cancelReplyEdit(id) { document.getElementById('rew-' + id).classList.remove('open'); }
 
 async function sendEditedReply(id) {
   const text = document.getElementById('ret-' + id).value.trim();
   if (!text) return;
-  const btn = event.target;
+  const btn = event.target.closest('button');
   btn.disabled = true; btn.textContent = 'Sending…';
   const r = await fetch('/reply/edit/' + id, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ reply: text }),
   });
   const d = await r.json();
@@ -595,7 +783,6 @@ function showManualModal(d) {
   document.getElementById('modalReply').textContent = d.reply || '';
   document.getElementById('modalError').textContent = d.error ? 'Reason: ' + d.error : '';
   document.getElementById('manualModal').classList.add('open');
-  // Auto-copy to clipboard
   navigator.clipboard.writeText(d.reply || '').catch(() => {});
   toast('Reply copied to clipboard');
 }
@@ -607,7 +794,7 @@ function copyModalReply() {
 
 async function markManualSent() {
   if (!manualPendingId) return;
-  await fetch('/reply/mark-sent/' + manualPendingId, { method: 'POST' });
+  await fetch('/reply/mark-sent/' + manualPendingId, { method:'POST' });
   closeModal();
   toast('Marked as sent ✓');
 }
@@ -621,7 +808,7 @@ document.getElementById('manualModal').addEventListener('click', e => {
   if (e.target === document.getElementById('manualModal')) closeModal();
 });
 
-// ── Test reply (manual) ───────────────────────────────────────────────────────
+// ── Test reply ────────────────────────────────────────────────────────────────
 let lastIn = '', lastOut = '';
 
 async function generateReply() {
@@ -635,7 +822,7 @@ async function generateReply() {
   ['btnEdit','btnCopy','btnLearn'].forEach(id => document.getElementById(id).style.display = 'none');
 
   const r = await fetch('/api/test-reply', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ message: msg }),
   });
   const d = await r.json();
@@ -655,7 +842,7 @@ function copyReply() {
 
 async function learnReply() {
   if (!lastIn || !lastOut) return;
-  await fetch('/api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  await fetch('/api/learn', { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ incoming: lastIn, reply: lastOut }) });
   toast('Saved to style profile ✓'); refreshSampleCount();
 }
@@ -672,7 +859,7 @@ async function saveEdit() {
   const v = document.getElementById('editInput').value.trim();
   if (!v) return;
   lastOut = v; document.getElementById('replyBox').textContent = v;
-  await fetch('/api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  await fetch('/api/learn', { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ incoming: lastIn, reply: v }) });
   cancelEdit(); toast('Edited reply saved ✓'); refreshSampleCount();
 }
@@ -697,32 +884,28 @@ async function loadPending() {
       <div class="draft-incoming">${esc(d.incoming)}</div>
       <div class="draft-reply" id="dr-${d.id}">${esc(d.draft)}</div>
       <div class="action-row">
-        <button class="btn-green btn-sm" onclick="approveDraft(${d.id})">Approve &amp; Send</button>
-        <button class="btn-ghost btn-sm" onclick="editDraft(${d.id})">Edit</button>
-        <button class="btn-danger btn-sm" onclick="rejectDraft(${d.id})">Reject</button>
+        <button class="rc-btn rc-btn-approve" onclick="approveDraft(${d.id})">Approve &amp; Send</button>
+        <button class="rc-btn rc-btn-edit"    onclick="editDraft(${d.id})">Edit</button>
+        <button class="rc-btn rc-btn-reject"  onclick="rejectDraft(${d.id})">Reject</button>
       </div>
-      <div class="edit-wrap" id="dew-${d.id}">
-        <textarea id="det-${d.id}" rows="2" style="margin-top:8px">${esc(d.draft)}</textarea>
-        <div style="display:flex;gap:8px;margin-top:8px">
-          <button class="btn-green btn-sm" onclick="sendEdit(${d.id})">Send edit</button>
-          <button class="btn-ghost btn-sm" onclick="cancelDraftEdit(${d.id})">Cancel</button>
+      <div class="edit-wrap mt-3 pt-3 border-t border-white/[0.06]" id="dew-${d.id}">
+        <textarea class="rc-edit-area mb-2" id="det-${d.id}" rows="2">${esc(d.draft)}</textarea>
+        <div class="flex gap-2">
+          <button class="rc-btn rc-btn-approve" onclick="sendEdit(${d.id})">Send edit</button>
+          <button class="rc-btn rc-btn-reject"  onclick="cancelDraftEdit(${d.id})">Cancel</button>
         </div>
       </div>
     </div>`).join('');
 }
 
-async function approveDraft(id) {
-  await fetch('/approve/' + id, { method: 'POST' }); toast('Sent ✓'); loadPending();
-}
-async function rejectDraft(id) {
-  await fetch('/reject/' + id, { method: 'POST' }); toast('Rejected'); loadPending();
-}
-function editDraft(id)       { document.getElementById('dew-' + id).classList.add('open'); }
-function cancelDraftEdit(id) { document.getElementById('dew-' + id).classList.remove('open'); }
+async function approveDraft(id)   { await fetch('/approve/' + id, { method:'POST' }); toast('Sent ✓'); loadPending(); }
+async function rejectDraft(id)    { await fetch('/reject/'  + id, { method:'POST' }); toast('Rejected'); loadPending(); }
+function editDraft(id)            { document.getElementById('dew-' + id).classList.add('open'); }
+function cancelDraftEdit(id)      { document.getElementById('dew-' + id).classList.remove('open'); }
 async function sendEdit(id) {
   const text = document.getElementById('det-' + id).value.trim();
   if (!text) return;
-  await fetch('/edit/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  await fetch('/edit/' + id, { method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ reply: text }) });
   toast('Sent ✓'); loadPending();
 }
@@ -731,6 +914,7 @@ async function sendEdit(id) {
 function esc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+
 let tt;
 function toast(msg) {
   const el = document.getElementById('toast');
@@ -744,17 +928,16 @@ document.getElementById('testInput').addEventListener('keydown', e => {
 
 // ── Auth + init ───────────────────────────────────────────────────────────────
 async function logout() {
-  await fetch('/logout', { method: 'POST' });
+  await fetch('/logout', { method:'POST' });
   window.location = '/setup';
 }
 
 async function init() {
-  // Auth check — redirect to setup if not logged in
   const me = await fetch('/api/me').then(r => r.ok ? r.json() : null).catch(() => null);
   if (!me || !me.username) { window.location = '/setup'; return; }
 
   const badge = document.getElementById('userBadge');
-  if (badge) badge.textContent = '👤 ' + (me.displayName || me.username);
+  if (badge) badge.textContent = me.displayName || me.username;
 
   connectSSE();
   refreshSampleCount();

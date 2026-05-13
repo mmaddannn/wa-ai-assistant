@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Scan QR — AI Twin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family:'Inter',system-ui,sans-serif; }
+
+    @keyframes pulseRing {
+      0%,100% { box-shadow:0 0 0 0 rgba(34,197,94,.7),0 0 30px rgba(34,197,94,.25); border-color:#22c55e; }
+      50%      { box-shadow:0 0 0 10px rgba(34,197,94,0),0 0 60px rgba(34,197,94,.15); border-color:#4ade80; }
+    }
+    .qr-pulse { border:2.5px solid #22c55e; border-radius:20px; animation:pulseRing 2.2s ease-in-out infinite; }
+
+    @keyframes spinLoader { to { transform:rotate(360deg); } }
+    .spin-loader { animation:spinLoader 1s linear infinite; }
+
+    @keyframes fadeUp { from { opacity:0; transform:translateY(18px); } to { opacity:1; transform:translateY(0); } }
+    .fade-up { animation:fadeUp .5s cubic-bezier(.16,1,.3,1) forwards; }
+    .fade-up-2 { animation:fadeUp .5s cubic-bezier(.16,1,.3,1) .18s both; }
+
+    .timer-bar { transition:width .9s linear; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#030712] flex flex-col items-center justify-center px-6 py-10 text-white">
+
+  <!-- Back to dashboard -->
+  <a href="/dashboard/" class="absolute top-6 left-6 flex items-center gap-2 text-slate-500 hover:text-slate-300 transition-colors text-sm">
+    <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M17 10a.75.75 0 01-.75.75H5.612l4.158 3.96a.75.75 0 11-1.04 1.08l-5.5-5.25a.75.75 0 010-1.08l5.5-5.25a.75.75 0 111.04 1.08L5.612 9.25H16.25A.75.75 0 0117 10z" clip-rule="evenodd"/></svg>
+    Dashboard
+  </a>
+
+  <!-- Brand -->
+  <div class="flex items-center gap-2 mb-12 fade-up">
+    <div class="w-7 h-7 rounded-xl bg-green-500 flex items-center justify-center shadow-lg shadow-green-500/40">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-1.5 13.5v-9l7 4.5-7 4.5z"/></svg>
+    </div>
+    <span class="text-white/50 text-sm font-medium">AI Twin</span>
+  </div>
+
+  <!-- Main QR area -->
+  <div class="flex flex-col items-center gap-6 fade-up">
+
+    <div class="text-center">
+      <h1 class="text-2xl font-bold text-white mb-2">Scan with WhatsApp</h1>
+      <p class="text-slate-400 text-sm max-w-xs leading-relaxed">
+        Open WhatsApp → <strong class="text-slate-200">⋮ → Linked devices → Link a device</strong>
+      </p>
+    </div>
+
+    <!-- QR Frame -->
+    <div class="relative mt-2">
+
+      <!-- Waiting state -->
+      <div id="qrWaiting" class="w-[270px] h-[270px] rounded-[20px] bg-white/[0.03] border border-white/[0.08] flex flex-col items-center justify-center gap-4">
+        <svg id="waitSpinner" class="w-9 h-9 text-green-500/50 spin-loader" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" d="M12 3a9 9 0 100 18A9 9 0 0012 3z" opacity=".25"/>
+          <path stroke-linecap="round" d="M12 3a9 9 0 019 9" stroke="#22c55e"/>
+        </svg>
+        <p id="waitMsg" class="text-slate-500 text-sm text-center px-6">Waiting for QR code…</p>
+        <p class="text-slate-600 text-xs text-center px-6">Start the listener on the dashboard first</p>
+      </div>
+
+      <!-- QR image (shown once loaded) -->
+      <img id="qrImage" src="" alt="WhatsApp QR Code"
+           class="hidden w-[270px] h-[270px] qr-pulse"
+           style="image-rendering:pixelated" />
+    </div>
+
+    <!-- Timer bar -->
+    <div id="timerWrap" class="hidden w-[270px]">
+      <div class="flex justify-between text-[11px] text-slate-500 mb-1.5">
+        <span>QR valid for</span>
+        <span id="timerLabel" class="text-green-500/70 font-medium">—</span>
+      </div>
+      <div class="h-[3px] bg-white/[0.06] rounded-full overflow-hidden">
+        <div id="timerBar" class="h-full bg-green-500/70 rounded-full timer-bar" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Status line -->
+    <p id="qrStatus" class="text-slate-500 text-xs tracking-wide">Checking for QR…</p>
+
+  </div>
+
+  <!-- Steps -->
+  <div class="mt-14 w-full max-w-[280px] fade-up-2">
+    <p class="text-[10px] font-bold text-slate-600 uppercase tracking-[.14em] mb-5 text-center">Steps</p>
+    <div class="space-y-3">
+      <div class="flex items-center gap-3">
+        <span class="w-5 h-5 flex-shrink-0 rounded-full bg-green-500/15 border border-green-500/30 flex items-center justify-center text-[10px] font-bold text-green-400">1</span>
+        <span class="text-[13px] text-slate-400">Open WhatsApp on your phone</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="w-5 h-5 flex-shrink-0 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[10px] font-bold text-slate-500">2</span>
+        <span class="text-[13px] text-slate-400">Tap <strong class="text-slate-200">⋮ → Linked Devices</strong></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="w-5 h-5 flex-shrink-0 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[10px] font-bold text-slate-500">3</span>
+        <span class="text-[13px] text-slate-400">Tap <strong class="text-slate-200">Link a device</strong></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="w-5 h-5 flex-shrink-0 rounded-full bg-white/[0.04] border border-white/10 flex items-center justify-center text-[10px] font-bold text-slate-500">4</span>
+        <span class="text-[13px] text-slate-400">Point your phone at the QR above</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+  let timerInterval = null;
+  let refreshTimeout = null;
+  let pollInterval   = null;
+
+  function showWaiting(msg) {
+    document.getElementById('qrWaiting').classList.remove('hidden');
+    document.getElementById('qrImage').classList.add('hidden');
+    document.getElementById('timerWrap').classList.add('hidden');
+    document.getElementById('waitMsg').textContent = msg || 'Waiting for QR…';
+    document.getElementById('qrStatus').textContent = 'Polling every 3 seconds…';
+  }
+
+  function showQR(dataUrl, expiresIn) {
+    const img = document.getElementById('qrImage');
+    img.onload = () => {
+      document.getElementById('qrWaiting').classList.add('hidden');
+      img.classList.remove('hidden');
+    };
+    img.src = dataUrl;
+
+    // Timer
+    const timerWrap  = document.getElementById('timerWrap');
+    const timerBar   = document.getElementById('timerBar');
+    const timerLabel = document.getElementById('timerLabel');
+    timerWrap.classList.remove('hidden');
+    timerBar.style.width = '100%';
+
+    clearInterval(timerInterval);
+    let remaining = expiresIn;
+    timerLabel.textContent = remaining + 's';
+    timerInterval = setInterval(() => {
+      remaining--;
+      timerLabel.textContent = remaining + 's';
+      timerBar.style.width = Math.max(0, (remaining / expiresIn) * 100) + '%';
+      if (remaining <= 0) { clearInterval(timerInterval); }
+    }, 1000);
+
+    document.getElementById('qrStatus').textContent = 'QR ready — scan now';
+
+    clearTimeout(refreshTimeout);
+    refreshTimeout = setTimeout(() => {
+      showWaiting('QR expired — fetching new one…');
+      fetchQR();
+    }, expiresIn * 1000);
+  }
+
+  async function fetchQR() {
+    try {
+      const r = await fetch('/api/qr-data');
+      const d = await r.json();
+      if (d.status === 'ok') {
+        showQR(d.dataUrl, d.expiresIn);
+      } else if (d.status === 'expired') {
+        showWaiting('QR expired — new one coming shortly…');
+      } else {
+        showWaiting('Waiting for QR… Start the listener on the dashboard.');
+      }
+    } catch {
+      showWaiting('Connection error — retrying…');
+    }
+  }
+
+  // Initial fetch then poll every 3s until we have a QR
+  fetchQR();
+  pollInterval = setInterval(() => {
+    if (document.getElementById('qrImage').classList.contains('hidden')) {
+      fetchQR();
+    }
+  }, 3000);
+</script>
+</body>
+</html>

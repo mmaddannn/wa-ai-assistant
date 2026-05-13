@@ -321,6 +321,19 @@ app.post('/reply/mark-sent/:id', requireSession, (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── QR data API (used by qr.html) ────────────────────────────────────────────
+
+app.get('/api/qr-data', async (req, res) => {
+  const qrFile = path.join(__dirname, 'qr.tmp');
+  if (!fs.existsSync(qrFile)) return res.json({ status: 'waiting' });
+  let payload;
+  try { payload = JSON.parse(fs.readFileSync(qrFile, 'utf8')); } catch { return res.json({ status: 'waiting' }); }
+  const age = (Date.now() - payload.ts) / 1000;
+  if (age > 58) return res.json({ status: 'expired' });
+  const dataUrl = await QRCode.toDataURL(payload.qr, { width: 420, margin: 2 });
+  res.json({ status: 'ok', dataUrl, expiresIn: Math.round(58 - age) });
+});
+
 // ─── QR endpoint ──────────────────────────────────────────────────────────────
 
 app.get('/qr', async (req, res) => {
