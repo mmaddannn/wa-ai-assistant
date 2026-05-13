@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WA AI Assistant — Setup</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e11; color: #e6edf3;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px; line-height: 1.6;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+      padding: 36px 32px; width: 100%; max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.5);
+    }
+    .logo {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 20px; font-weight: 700; margin-bottom: 8px;
+    }
+    .logo .dot { width: 12px; height: 12px; border-radius: 50%; background: #25d366; }
+    .subtitle { color: #8b949e; font-size: 13px; margin-bottom: 28px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #8b949e;
+            text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+    input[type="text"] {
+      width: 100%; background: #21262d; border: 1px solid #30363d; color: #e6edf3;
+      border-radius: 6px; padding: 10px 14px; font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color .15s;
+    }
+    input[type="text"]:focus { border-color: #25d366; }
+    .hint { font-size: 11px; color: #8b949e; margin-top: 6px; }
+    button {
+      width: 100%; background: #25d366; color: #000; border: none; border-radius: 6px;
+      font-size: 14px; font-weight: 700; padding: 12px; cursor: pointer;
+      margin-top: 20px; transition: opacity .15s;
+    }
+    button:hover { opacity: .88; }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    .error { color: #f85149; font-size: 12px; margin-top: 10px; min-height: 16px; }
+    .steps {
+      margin-top: 24px; padding-top: 20px; border-top: 1px solid #21262d;
+      color: #8b949e; font-size: 12px;
+    }
+    .steps ol { padding-left: 18px; }
+    .steps li { margin-bottom: 4px; }
+    .steps li strong { color: #e6edf3; }
+  </style>
+</head>
+<body>
+<div class="card">
+  <div class="logo"><span class="dot"></span> WA AI Assistant</div>
+  <div class="subtitle">Enter your name to get started with your personal assistant.</div>
+
+  <div>
+    <label for="nameInput">Your Name</label>
+    <input type="text" id="nameInput" placeholder="e.g. Madan"
+           autocomplete="off" autocapitalize="words" spellcheck="false" />
+    <div class="hint">Used to recognise your messages and mimic your reply style.</div>
+  </div>
+
+  <button id="btnGo" onclick="setup()">Continue →</button>
+  <div class="error" id="errMsg"></div>
+
+  <div class="steps">
+    <ol>
+      <li><strong>Enter your name</strong> and click Continue</li>
+      <li>Click <strong>Start Listener</strong> on the dashboard</li>
+      <li><strong>Scan the QR code</strong> in the Chrome window that opens</li>
+      <li>Your dashboard is ready — incoming messages appear automatically</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+  document.getElementById('nameInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') setup();
+  });
+
+  // If already logged in, go straight to dashboard
+  fetch('/api/me').then(r => r.ok ? r.json() : null).then(d => {
+    if (d && d.username) window.location = '/dashboard/';
+  }).catch(() => {});
+
+  async function setup() {
+    const name = document.getElementById('nameInput').value.trim();
+    const err  = document.getElementById('errMsg');
+    const btn  = document.getElementById('btnGo');
+    err.textContent = '';
+
+    if (!name) { err.textContent = 'Please enter your name.'; return; }
+    if (name.length < 2) { err.textContent = 'Name must be at least 2 characters.'; return; }
+
+    btn.disabled = true;
+    btn.textContent = 'Setting up…';
+
+    try {
+      const r = await fetch('/setup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
+      const d = await r.json();
+      if (d.ok) {
+        window.location = '/dashboard/';
+      } else {
+        err.textContent = d.error || 'Setup failed.';
+        btn.disabled = false;
+        btn.textContent = 'Continue →';
+      }
+    } catch (e) {
+      err.textContent = 'Network error — is the server running?';
+      btn.disabled = false;
+      btn.textContent = 'Continue →';
+    }
+  }
+</script>
+</body>
+</html>

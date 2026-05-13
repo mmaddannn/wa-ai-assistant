@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Environment secrets
+.env
+.env.local
+.env.production
+
+# WhatsApp session data (per-user browser profiles and Baileys auth)
+wa_session*/
+auth_info/
+auth_info_multi/
+
+# Scraped chat exports
+chats/
+
+# SQLite databases
+*.db
+
+# QR code temporary file
+qr.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

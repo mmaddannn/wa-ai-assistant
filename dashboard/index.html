@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WA AI Assistant</title>
+  <style>
+    :root {
+      --bg:      #0b0e11;
+      --surface: #161b22;
+      --border:  #30363d;
+      --green:   #25d366;
+      --text:    #e6edf3;
+      --muted:   #8b949e;
+      --danger:  #f85149;
+      --warn:    #d29922;
+      --blue:    #58a6ff;
+      --radius:  10px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px; line-height: 1.6;
+      min-height: 100vh; padding: 24px;
+    }
+    h1 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+    h1 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); display: inline-block; }
+    h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 14px; }
+
+    .layout { max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
+    header  { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+
+    /* badges */
+    .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .badge.idle      { background: #21262d; color: var(--muted); }
+    .badge.starting  { background: #1f2d3d; color: var(--blue); }
+    .badge.waiting   { background: #2d1f00; color: var(--warn); animation: pulse 1.5s infinite; }
+    .badge.logged_in { background: #0d2918; color: var(--green); }
+    .badge.scraping  { background: #0d2918; color: var(--green); animation: pulse 1.2s infinite; }
+    .badge.training  { background: #1f1260; color: #a5a0f7; animation: pulse 1.2s infinite; }
+    .badge.listening { background: #0d2918; color: var(--green); animation: pulse 2s infinite; }
+    .badge.done      { background: #0d2918; color: var(--green); }
+    .badge.error     { background: #2d0d0d; color: var(--danger); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+
+    .phase-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .phase-msg { color: var(--muted); font-size: 12px; }
+
+    .progress-wrap { background: #21262d; border-radius: 4px; height: 6px; overflow: hidden; }
+    .progress-bar  { height: 100%; background: var(--green); transition: width .4s; width: 0%; }
+    .current-chat  { font-size: 11px; color: var(--muted); min-height: 16px; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .stats { display: flex; gap: 28px; margin-top: 16px; flex-wrap: wrap; }
+    .stat .num { font-size: 26px; font-weight: 700; }
+    .stat .lbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+    button {
+      cursor: pointer; border: none; border-radius: 6px;
+      font-size: 13px; font-weight: 600; padding: 8px 16px;
+      transition: opacity .15s;
+    }
+    button:disabled { opacity: .4; cursor: not-allowed; }
+    button:not(:disabled):hover { opacity: .82; }
+    .btn-green  { background: var(--green); color: #000; }
+    .btn-blue   { background: #1f3d5c; border: 1px solid #2d5a8e; color: var(--blue); }
+    .btn-ghost  { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-danger { background: #2d0d0d; border: 1px solid #5a1d1d; color: var(--danger); }
+    .btn-copy   { background: #21262d; color: var(--text); }
+    .btn-sm     { padding: 5px 12px; font-size: 12px; }
+
+    textarea {
+      width: 100%; background: #21262d; border: 1px solid var(--border);
+      color: var(--text); border-radius: 6px; padding: 10px 12px;
+      font-size: 14px; font-family: inherit; resize: vertical; outline: none;
+    }
+    textarea:focus { border-color: var(--green); }
+
+    .reply-box {
+      background: #0d2918; border: 1px solid #1a4d2e; border-radius: 6px;
+      padding: 12px 14px; margin-top: 12px; white-space: pre-wrap; line-height: 1.6;
+    }
+    .reply-box.hidden { display: none; }
+
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    .edit-wrap { display: none; margin-top: 10px; border-top: 1px solid var(--border); padding-top: 12px; }
+    .edit-wrap.open { display: block; }
+
+    /* auto-reply queue cards */
+    .reply-card {
+      background: #0d1117; border: 1px solid var(--border);
+      border-radius: 8px; padding: 16px;
+      border-left: 3px solid var(--green);
+    }
+    .reply-card-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      margin-bottom: 10px;
+    }
+    .reply-sender { font-weight: 700; font-size: 14px; }
+    .reply-chat   { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .reply-time   { font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+    .context-toggle {
+      font-size: 11px; color: var(--blue); cursor: pointer;
+      background: none; border: none; padding: 0; margin-bottom: 6px;
+    }
+    .context-block {
+      background: #161b22; border: 1px solid var(--border);
+      border-radius: 4px; padding: 8px 10px; margin-bottom: 8px;
+      font-size: 12px; line-height: 1.8; display: none;
+    }
+    .context-block.open { display: block; }
+    .ctx-me    { color: var(--green); }
+    .ctx-other { color: var(--text); }
+
+    .incoming-text {
+      font-size: 13px; padding: 8px 10px; margin-bottom: 10px;
+      background: #1f2d3d; border-radius: 4px; border-left: 2px solid var(--blue);
+    }
+    .draft-text {
+      background: #0d2918; border-radius: 4px; padding: 8px 10px;
+      font-size: 13px; margin-bottom: 10px; white-space: pre-wrap;
+    }
+
+    /* pending draft cards (Baileys-era) */
+    .draft-card { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+    .draft-meta { font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .draft-incoming { margin-bottom: 8px; }
+    .draft-reply { background: #0d2918; border-radius: 4px; padding: 8px 10px; font-size: 13px; margin-bottom: 10px; }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px;
+      background: #1f2d3d; border: 1px solid #30363d; color: var(--blue);
+      padding: 10px 18px; border-radius: 8px; font-size: 13px;
+      opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+
+    /* manual fallback modal */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.72); z-index: 1000;
+      align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 24px; max-width: 480px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.6);
+    }
+    .modal-box h3 { font-size: 16px; margin-bottom: 6px; }
+    .modal-box p  { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+    .modal-reply  {
+      background: #0d2918; border: 1px solid #1a4d2e; border-radius: 6px;
+      padding: 12px; margin-bottom: 14px; font-size: 14px;
+      white-space: pre-wrap; word-break: break-word; user-select: all;
+    }
+    .modal-error  { font-size: 11px; color: var(--warn); margin-bottom: 12px; }
+    .modal-chat   { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .listener-controls { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+    .listener-stat { font-size: 11px; color: var(--muted); }
+    .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+                 display: inline-block; animation: pulse 1.5s infinite; margin-right: 6px; }
+    .pulse-dot.off { background: var(--muted); animation: none; }
+
+    .new-badge {
+      display: inline-block; background: var(--danger); color: #fff;
+      border-radius: 20px; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; margin-left: 8px; vertical-align: middle;
+      animation: pulse 1.5s infinite;
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+  <header>
+    <h1><span class="dot"></span> WA AI Assistant</h1>
+    <div style="display:flex;align-items:center;gap:16px">
+      <span id="userBadge" style="font-size:12px;color:var(--muted)"></span>
+      <a href="/upload.html" style="color:var(--muted);font-size:12px;text-decoration:none">Upload ↗</a>
+      <button class="btn-ghost btn-sm" onclick="logout()" style="font-size:11px;padding:4px 10px">Log out</button>
+    </div>
+  </header>
+
+  <!-- Auto-reply listener card -->
+  <div class="card">
+    <h2>Auto-Reply Listener</h2>
+    <div class="phase-row">
+      <span class="badge idle" id="listenerBadge">Idle</span>
+      <span class="phase-msg" id="listenerMsg">Not running</span>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="num" id="statProcessed">0</div>
+        <div class="lbl">Messages caught</div>
+      </div>
+      <div class="stat">
+        <div class="num" id="statQueued">0</div>
+        <div class="lbl">In queue</div>
+      </div>
+    </div>
+
+    <div class="listener-controls">
+      <button class="btn-green" id="btnListen" onclick="startListener()">Start Listener</button>
+      <button class="btn-ghost btn-sm" id="btnStopListen" onclick="stopListener()" disabled>Stop</button>
+      <span class="listener-stat" id="listenerHint">
+        Start the listener to watch WhatsApp for incoming messages and auto-generate replies.
+      </span>
+    </div>
+    <p style="color:var(--muted);font-size:11px;margin-top:8px">
+      If WhatsApp isn't open yet, a Chrome window will launch — scan QR once, then it stays logged in.
+    </p>
+  </div>
+
+  <!-- Auto-reply queue card -->
+  <div class="card">
+    <h2>
+      Reply Queue
+      <span id="queueBadge"></span>
+    </h2>
+    <div id="replyQueue" style="display:flex;flex-direction:column;gap:12px">
+      <p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>
+    </div>
+    <button class="btn-ghost btn-sm" style="margin-top:14px" onclick="loadReplyQueue()">Refresh</button>
+  </div>
+
+  <!-- Scraper card -->
+  <div class="card">
+    <h2>Chat Scraper <span style="color:var(--muted);font-weight:400;text-transform:none;font-size:11px">(run once to build style profile)</span></h2>
+    <div class="phase-row">
+      <span class="badge idle" id="phaseBadge">Idle</span>
+      <span class="phase-msg" id="phaseMsg">Ready to start</span>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    <div class="current-chat" id="currentChat"></div>
+
+    <div class="stats">
+      <div class="stat"><div class="num" id="statScraped">0</div><div class="lbl">Chats scraped</div></div>
+      <div class="stat"><div class="num" id="statTotal">0</div><div class="lbl">Total found</div></div>
+      <div class="stat"><div class="num" id="statSamples">0</div><div class="lbl">Style samples</div></div>
+    </div>
+
+    <div style="margin-top:18px;display:flex;gap:10px;align-items:center">
+      <button class="btn-ghost" id="btnStart" onclick="startScraper()">Scrape All Chats</button>
+      <button class="btn-ghost btn-sm" onclick="refreshSampleCount()">Refresh count</button>
+    </div>
+    <p style="color:var(--muted);font-size:11px;margin-top:8px">
+      Scrapes all chats to build your style profile. Only needed once (or to refresh).
+    </p>
+  </div>
+
+  <!-- Test reply card -->
+  <div class="card">
+    <h2>Test Reply Generation <span style="color:var(--muted);font-weight:400;text-transform:none;font-size:12px">(Ctrl+Enter)</span></h2>
+    <textarea id="testInput" rows="3" placeholder="Type an incoming message…"></textarea>
+    <div class="action-row">
+      <button class="btn-green" id="btnGen" onclick="generateReply()">Generate Reply</button>
+      <button class="btn-ghost btn-sm" id="btnEdit" onclick="toggleEdit()" style="display:none">Edit</button>
+      <button class="btn-copy  btn-sm" id="btnCopy" onclick="copyReply()"  style="display:none">Copy</button>
+      <button class="btn-green btn-sm" id="btnLearn" onclick="learnReply()" style="display:none">✓ Approve &amp; Learn</button>
+    </div>
+    <div class="reply-box hidden" id="replyBox"></div>
+    <div class="edit-wrap" id="editWrap">
+      <textarea id="editInput" rows="3" placeholder="Edit the reply…"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn-green btn-sm" onclick="saveEdit()">Save &amp; Learn</button>
+        <button class="btn-ghost btn-sm" onclick="cancelEdit()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legacy pending approvals (Baileys-era drafts) -->
+  <div class="card" id="legacyCard" style="display:none">
+    <h2>Legacy Pending Approvals <span id="pendingBadge" style="color:var(--green);font-weight:700"></span></h2>
+    <div id="pendingList" style="display:flex;flex-direction:column;gap:10px">
+      <p style="color:var(--muted);font-size:13px">No pending replies.</p>
+    </div>
+    <button class="btn-ghost btn-sm" style="margin-top:14px" onclick="loadPending()">Refresh</button>
+  </div>
+
+</div>
+
+<!-- Manual send fallback modal -->
+<div class="modal-overlay" id="manualModal">
+  <div class="modal-box">
+    <h3>Send manually</h3>
+    <p>Auto-send failed. Open WhatsApp, find the chat below, and paste the reply.</p>
+    <div class="modal-chat" id="modalChat"></div>
+    <div class="modal-reply" id="modalReply"></div>
+    <div class="modal-error" id="modalError"></div>
+    <div class="modal-actions">
+      <button class="btn-green btn-sm" onclick="copyModalReply()">Copy to clipboard</button>
+      <button class="btn-blue btn-sm" onclick="markManualSent()">I sent it — mark as sent</button>
+      <button class="btn-ghost btn-sm" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const MY_NAME = '';  // filled from env if needed, left blank — server handles it
+
+// ── SSE ──────────────────────────────────────────────────────────────────────
+function connectSSE() {
+  const es = new EventSource('/scrape/events');
+  es.addEventListener('state',          e => renderScraperState(JSON.parse(e.data)));
+  es.addEventListener('listener_state', e => renderListenerState(JSON.parse(e.data)));
+  es.addEventListener('new_reply',      e => onNewReply(JSON.parse(e.data)));
+  es.addEventListener('reply_update',   e => onReplyUpdate(JSON.parse(e.data)));
+  es.onerror = () => {
+    es.close();
+    // If session expired, go back to setup
+    fetch('/api/me').then(r => { if (!r.ok) window.location = '/setup'; });
+    setTimeout(connectSSE, 3000);
+  };
+}
+
+// ── Scraper state ─────────────────────────────────────────────────────────────
+const SCRAPER_PHASES = {
+  idle:       ['Idle',        'Ready'],
+  starting:   ['Starting',    'Launching Chrome…'],
+  waiting_qr: ['Waiting QR',  'Scan the QR code in the Chrome window'],
+  logged_in:  ['Logged in',   'Preparing chat list…'],
+  scraping:   ['Scraping',    'Extracting messages…'],
+  training:   ['Training',    'Building style profile…'],
+  done:       ['Done ✓',      'All chats scraped and style profile built'],
+  error:      ['Error',       ''],
+};
+
+function renderScraperState(s) {
+  const [lbl, msg] = SCRAPER_PHASES[s.phase] || [s.phase, ''];
+  const badge = document.getElementById('phaseBadge');
+  badge.textContent = lbl;
+  badge.className = 'badge ' + ({'waiting_qr':'waiting','logged_in':'logged_in'}[s.phase] || s.phase);
+
+  document.getElementById('phaseMsg').textContent =
+    s.phase === 'error' ? (s.error || 'Unknown error') : msg;
+
+  const pct = s.totalChats > 0 ? Math.round(s.scrapedChats / s.totalChats * 100) :
+              s.phase === 'done' ? 100 : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('currentChat').textContent =
+    s.phase === 'scraping' && s.currentChat ? '↳ ' + s.currentChat : '';
+
+  document.getElementById('statScraped').textContent = s.scrapedChats  || 0;
+  document.getElementById('statTotal').textContent   = s.totalChats     || 0;
+  document.getElementById('statSamples').textContent = s.trainedSamples || 0;
+
+  const busy = ['starting','waiting_qr','logged_in','scraping','training'].includes(s.phase);
+  const btn = document.getElementById('btnStart');
+  btn.disabled = busy;
+  btn.textContent = busy ? 'In progress…' : 'Scrape All Chats';
+  if (s.phase === 'done') refreshSampleCount();
+}
+
+// ── Listener state ────────────────────────────────────────────────────────────
+const LISTENER_PHASES = {
+  idle:        ['Idle',          'Not running'],
+  starting:    ['Starting',      'Launching Chrome…'],
+  waiting_qr:  ['Waiting QR',    'Scan QR in the Chrome window to log in'],
+  listening:   ['Listening ●',   'Watching for new messages…'],
+  error:       ['Error',         ''],
+};
+
+function renderListenerState(s) {
+  const [lbl, msg] = LISTENER_PHASES[s.phase] || [s.phase, ''];
+  const badge = document.getElementById('listenerBadge');
+  badge.textContent = lbl;
+  badge.className = 'badge ' + ({'waiting_qr':'waiting','listening':'listening'}[s.phase] || s.phase);
+
+  document.getElementById('listenerMsg').textContent =
+    s.phase === 'error' ? (s.error || 'Unknown error') : msg;
+
+  document.getElementById('statProcessed').textContent = s.processed || 0;
+
+  const running = s.phase === 'listening' || s.phase === 'starting' || s.phase === 'waiting_qr';
+  document.getElementById('btnListen').disabled    = running;
+  document.getElementById('btnStopListen').disabled = !running;
+  document.getElementById('btnListen').textContent  = running ? 'Running…' : 'Start Listener';
+}
+
+// ── Listener controls ─────────────────────────────────────────────────────────
+async function startListener() {
+  document.getElementById('btnListen').disabled = true;
+  const r = await fetch('/listen/start', { method: 'POST' });
+  const d = await r.json();
+  if (!r.ok) { toast(d.error); document.getElementById('btnListen').disabled = false; }
+  else toast('Listener starting…');
+}
+
+async function stopListener() {
+  await fetch('/listen/stop', { method: 'POST' });
+  toast('Listener stopped');
+}
+
+// ── Scraper controls ──────────────────────────────────────────────────────────
+async function startScraper() {
+  document.getElementById('btnStart').disabled = true;
+  const r = await fetch('/scrape/start', { method: 'POST' });
+  const d = await r.json();
+  if (!r.ok) { toast(d.error); document.getElementById('btnStart').disabled = false; }
+}
+
+async function refreshSampleCount() {
+  const r = await fetch('/api/style-count').then(r => r.json()).catch(() => ({}));
+  if (r.count !== undefined) document.getElementById('statSamples').textContent = r.count;
+}
+
+// ── Auto-reply queue ──────────────────────────────────────────────────────────
+let queueItems = {}; // id → data
+
+async function loadReplyQueue() {
+  const data = await fetch('/replies/pending').then(r => r.json()).catch(() => []);
+  queueItems = {};
+  data.forEach(d => { queueItems[d.id] = d; });
+  renderQueue(data);
+  document.getElementById('statQueued').textContent = data.length;
+}
+
+function onNewReply(d) {
+  queueItems[d.id] = d;
+  renderQueue(Object.values(queueItems));
+  document.getElementById('statQueued').textContent = Object.values(queueItems).length;
+  toast('📨 New message from ' + d.senderName);
+}
+
+function onReplyUpdate(d) {
+  delete queueItems[d.id];
+  const remaining = Object.values(queueItems).length;
+  document.getElementById('statQueued').textContent = remaining;
+  document.getElementById('queueBadge').innerHTML =
+    remaining ? `<span class="new-badge">${remaining}</span>` : '';
+
+  const removeCard = () => {
+    const card = document.getElementById('rc-' + d.id);
+    if (card) card.remove();
+    const queue = document.getElementById('replyQueue');
+    if (queue && !queue.querySelector('.reply-card')) {
+      queue.innerHTML = '<p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>';
+    }
+  };
+
+  if (d.status === 'sent') {
+    // Card already shows "✓ Sent!" from approveReply — let it stay visible briefly
+    setTimeout(removeCard, 1800);
+  } else {
+    removeCard();
+  }
+}
+
+function renderQueue(items) {
+  const el = document.getElementById('replyQueue');
+  const badge = document.getElementById('queueBadge');
+
+  if (!items.length) {
+    el.innerHTML = '<p style="color:var(--muted);font-size:13px">No pending auto-replies.</p>';
+    badge.textContent = '';
+    return;
+  }
+
+  badge.innerHTML = `<span class="new-badge">${items.length}</span>`;
+
+  el.innerHTML = items.map(d => {
+    let context = [];
+    try { context = JSON.parse(d.context || '[]'); } catch {}
+
+    const ctxLines = context.map(m => {
+      const cls = m.sender.toLowerCase() === (d.sender_name || '').toLowerCase() ? 'ctx-other' : 'ctx-me';
+      const who = cls === 'ctx-me' ? 'Me' : esc(m.sender);
+      return `<div class="${cls}"><strong>${who}:</strong> ${esc(m.body)}</div>`;
+    }).join('');
+
+    const time = d.created_at
+      ? new Date(d.created_at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      : '';
+
+    return `
+    <div class="reply-card" id="rc-${d.id}">
+      <div class="reply-card-header">
+        <div>
+          <div class="reply-sender">${esc(d.sender_name)}</div>
+          <div class="reply-chat">in ${esc(d.chat_name)}</div>
+        </div>
+        <div class="reply-time">${time}</div>
+      </div>
+
+      ${ctxLines ? `
+        <button class="context-toggle" onclick="toggleCtx(${d.id})">▸ Show conversation context</button>
+        <div class="context-block" id="ctx-${d.id}">${ctxLines}</div>
+      ` : ''}
+
+      <div class="incoming-text">${esc(d.incoming)}</div>
+
+      <div class="draft-text" id="rd-${d.id}">${esc(d.draft || '(generating…)')}</div>
+
+      <div class="action-row">
+        <button class="btn-green btn-sm" onclick="approveReply(${d.id})">Approve &amp; Send</button>
+        <button class="btn-blue  btn-sm" onclick="editReply(${d.id})">Edit</button>
+        <button class="btn-danger btn-sm" onclick="rejectReply(${d.id})">Reject</button>
+      </div>
+
+      <div class="edit-wrap" id="rew-${d.id}">
+        <textarea id="ret-${d.id}" rows="2" style="margin-top:8px">${esc(d.draft || '')}</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-green btn-sm" onclick="sendEditedReply(${d.id})">Send Edited</button>
+          <button class="btn-ghost btn-sm" onclick="cancelReplyEdit(${d.id})">Cancel</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleCtx(id) {
+  const el  = document.getElementById('ctx-' + id);
+  const btn = el.previousElementSibling;
+  if (el.classList.contains('open')) {
+    el.classList.remove('open');
+    btn.textContent = '▸ Show conversation context';
+  } else {
+    el.classList.add('open');
+    btn.textContent = '▾ Hide conversation context';
+  }
+}
+
+async function approveReply(id) {
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = 'Sending…';
+  const r = await fetch('/reply/approve/' + id, { method: 'POST' });
+  const d = await r.json();
+  if (d.ok) {
+    const card = document.getElementById('rc-' + id);
+    if (card) {
+      card.style.borderLeftColor = 'var(--green)';
+      const actionRow = btn.closest('.action-row');
+      if (actionRow) actionRow.innerHTML = '<span style="color:var(--green);font-weight:700;font-size:13px">✓ Sent!</span>';
+    }
+    toast('Sent ✓');
+  } else {
+    toast('Send failed: ' + (d.error || 'unknown'));
+    btn.disabled = false; btn.textContent = 'Approve & Send';
+  }
+}
+
+async function rejectReply(id) {
+  await fetch('/reply/reject/' + id, { method: 'POST' });
+  toast('Rejected');
+}
+
+function editReply(id) {
+  document.getElementById('rew-' + id).classList.add('open');
+}
+
+function cancelReplyEdit(id) {
+  document.getElementById('rew-' + id).classList.remove('open');
+}
+
+async function sendEditedReply(id) {
+  const text = document.getElementById('ret-' + id).value.trim();
+  if (!text) return;
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = 'Sending…';
+  const r = await fetch('/reply/edit/' + id, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reply: text }),
+  });
+  const d = await r.json();
+  if (d.ok) {
+    const card = document.getElementById('rc-' + id);
+    if (card) {
+      card.style.borderLeftColor = 'var(--green)';
+      const editWrap = document.getElementById('rew-' + id);
+      if (editWrap) editWrap.innerHTML = '<span style="color:var(--green);font-weight:700;font-size:13px">✓ Sent!</span>';
+    }
+    toast('Sent ✓');
+  } else {
+    toast('Send failed: ' + (d.error || 'unknown'));
+    btn.disabled = false; btn.textContent = 'Send Edited';
+  }
+}
+
+// ── Manual fallback modal ─────────────────────────────────────────────────────
+let manualPendingId = null;
+
+function showManualModal(d) {
+  manualPendingId = d.id;
+  document.getElementById('modalChat').textContent  = 'Chat: ' + (d.chatName || '');
+  document.getElementById('modalReply').textContent = d.reply || '';
+  document.getElementById('modalError').textContent = d.error ? 'Reason: ' + d.error : '';
+  document.getElementById('manualModal').classList.add('open');
+  // Auto-copy to clipboard
+  navigator.clipboard.writeText(d.reply || '').catch(() => {});
+  toast('Reply copied to clipboard');
+}
+
+function copyModalReply() {
+  const text = document.getElementById('modalReply').textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied!')).catch(() => {});
+}
+
+async function markManualSent() {
+  if (!manualPendingId) return;
+  await fetch('/reply/mark-sent/' + manualPendingId, { method: 'POST' });
+  closeModal();
+  toast('Marked as sent ✓');
+}
+
+function closeModal() {
+  document.getElementById('manualModal').classList.remove('open');
+  manualPendingId = null;
+}
+
+document.getElementById('manualModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('manualModal')) closeModal();
+});
+
+// ── Test reply (manual) ───────────────────────────────────────────────────────
+let lastIn = '', lastOut = '';
+
+async function generateReply() {
+  const msg = document.getElementById('testInput').value.trim();
+  if (!msg) return;
+  lastIn = msg;
+  const btn = document.getElementById('btnGen');
+  btn.disabled = true; btn.textContent = 'Generating…';
+  const box = document.getElementById('replyBox');
+  box.textContent = '…'; box.classList.remove('hidden');
+  ['btnEdit','btnCopy','btnLearn'].forEach(id => document.getElementById(id).style.display = 'none');
+
+  const r = await fetch('/api/test-reply', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: msg }),
+  });
+  const d = await r.json();
+  if (r.ok) {
+    lastOut = d.reply; box.textContent = d.reply;
+    ['btnEdit','btnCopy','btnLearn'].forEach(id => document.getElementById(id).style.display = 'inline-block');
+  } else {
+    box.textContent = '⚠ ' + (d.error || 'Error');
+  }
+  btn.disabled = false; btn.textContent = 'Generate Reply';
+}
+
+function copyReply() {
+  navigator.clipboard.writeText(document.getElementById('replyBox').textContent)
+    .then(() => toast('Copied!'));
+}
+
+async function learnReply() {
+  if (!lastIn || !lastOut) return;
+  await fetch('/api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ incoming: lastIn, reply: lastOut }) });
+  toast('Saved to style profile ✓'); refreshSampleCount();
+}
+
+function toggleEdit() {
+  const w = document.getElementById('editWrap');
+  if (w.classList.contains('open')) { cancelEdit(); return; }
+  document.getElementById('editInput').value = lastOut;
+  w.classList.add('open');
+  document.getElementById('btnEdit').textContent = 'Cancel edit';
+}
+
+async function saveEdit() {
+  const v = document.getElementById('editInput').value.trim();
+  if (!v) return;
+  lastOut = v; document.getElementById('replyBox').textContent = v;
+  await fetch('/api/learn', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ incoming: lastIn, reply: v }) });
+  cancelEdit(); toast('Edited reply saved ✓'); refreshSampleCount();
+}
+
+function cancelEdit() {
+  document.getElementById('editWrap').classList.remove('open');
+  document.getElementById('btnEdit').textContent = 'Edit';
+}
+
+// ── Legacy pending approvals ──────────────────────────────────────────────────
+async function loadPending() {
+  const r = await fetch('/pending').then(r => r.json()).catch(() => []);
+  const badge = document.getElementById('pendingBadge');
+  badge.textContent = r.length ? `(${r.length})` : '';
+  document.getElementById('legacyCard').style.display = r.length ? 'block' : 'none';
+  if (!r.length) return;
+
+  const list = document.getElementById('pendingList');
+  list.innerHTML = r.map(d => `
+    <div class="draft-card" id="dc-${d.id}">
+      <div class="draft-meta">From <strong>${esc(d.sender)}</strong> · ${new Date(d.timestamp*1000).toLocaleTimeString()}</div>
+      <div class="draft-incoming">${esc(d.incoming)}</div>
+      <div class="draft-reply" id="dr-${d.id}">${esc(d.draft)}</div>
+      <div class="action-row">
+        <button class="btn-green btn-sm" onclick="approveDraft(${d.id})">Approve &amp; Send</button>
+        <button class="btn-ghost btn-sm" onclick="editDraft(${d.id})">Edit</button>
+        <button class="btn-danger btn-sm" onclick="rejectDraft(${d.id})">Reject</button>
+      </div>
+      <div class="edit-wrap" id="dew-${d.id}">
+        <textarea id="det-${d.id}" rows="2" style="margin-top:8px">${esc(d.draft)}</textarea>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn-green btn-sm" onclick="sendEdit(${d.id})">Send edit</button>
+          <button class="btn-ghost btn-sm" onclick="cancelDraftEdit(${d.id})">Cancel</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function approveDraft(id) {
+  await fetch('/approve/' + id, { method: 'POST' }); toast('Sent ✓'); loadPending();
+}
+async function rejectDraft(id) {
+  await fetch('/reject/' + id, { method: 'POST' }); toast('Rejected'); loadPending();
+}
+function editDraft(id)       { document.getElementById('dew-' + id).classList.add('open'); }
+function cancelDraftEdit(id) { document.getElementById('dew-' + id).classList.remove('open'); }
+async function sendEdit(id) {
+  const text = document.getElementById('det-' + id).value.trim();
+  if (!text) return;
+  await fetch('/edit/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reply: text }) });
+  toast('Sent ✓'); loadPending();
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+let tt;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+document.getElementById('testInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) generateReply();
+});
+
+// ── Auth + init ───────────────────────────────────────────────────────────────
+async function logout() {
+  await fetch('/logout', { method: 'POST' });
+  window.location = '/setup';
+}
+
+async function init() {
+  // Auth check — redirect to setup if not logged in
+  const me = await fetch('/api/me').then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!me || !me.username) { window.location = '/setup'; return; }
+
+  const badge = document.getElementById('userBadge');
+  if (badge) badge.textContent = '👤 ' + (me.displayName || me.username);
+
+  connectSSE();
+  refreshSampleCount();
+  loadReplyQueue();
+  loadPending();
+
+  const [scraperS, listenerS] = await Promise.all([
+    fetch('/scrape/state').then(r => r.json()).catch(() => ({})),
+    fetch('/listen/state').then(r => r.json()).catch(() => ({})),
+  ]);
+  if (scraperS.phase)  renderScraperState(scraperS);
+  if (listenerS.phase) renderListenerState(listenerS);
+}
+
+setInterval(loadReplyQueue, 8000);
+setInterval(loadPending,    15000);
+init();
+</script>
+</body>
+</html>

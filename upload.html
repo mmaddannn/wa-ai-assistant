@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Upload WhatsApp Chat Export</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="shell upload-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Training Data</p>
+          <h1>Upload WhatsApp chat export</h1>
+        </div>
+        <nav class="nav-actions" aria-label="Primary navigation">
+          <a class="button button-secondary" href="./dashboard/">Dashboard</a>
+        </nav>
+      </header>
+
+      <form class="upload-panel" id="uploadForm">
+        <label class="drop-zone" id="dropZone" for="chatFile">
+          <input id="chatFile" name="file" type="file" accept=".txt,text/plain" />
+          <span class="drop-title">Drop a WhatsApp .txt export here</span>
+          <span class="drop-subtitle">or choose a file from your computer</span>
+          <span class="file-name" id="fileName">No file selected</span>
+        </label>
+
+        <div class="form-actions">
+          <button class="button" id="submitButton" type="submit">Start training</button>
+          <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </main>
+
+    <script>
+      const form = document.querySelector("#uploadForm");
+      const dropZone = document.querySelector("#dropZone");
+      const fileInput = document.querySelector("#chatFile");
+      const fileName = document.querySelector("#fileName");
+      const formStatus = document.querySelector("#formStatus");
+      const submitButton = document.querySelector("#submitButton");
+
+      function setFile(file) {
+        if (!file) {
+          fileName.textContent = "No file selected";
+          return;
+        }
+
+        fileName.textContent = file.name;
+        formStatus.textContent = "";
+      }
+
+      fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+
+      ["dragenter", "dragover"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.classList.add("is-dragging");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        dropZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropZone.classList.remove("is-dragging");
+        });
+      });
+
+      dropZone.addEventListener("drop", (event) => {
+        const file = event.dataTransfer.files[0];
+        if (!file) return;
+
+        const transfer = new DataTransfer();
+        transfer.items.add(file);
+        fileInput.files = transfer.files;
+        setFile(file);
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const file = fileInput.files[0];
+        if (!file) {
+          formStatus.textContent = "Choose a WhatsApp .txt export first.";
+          fileInput.focus();
+          return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        submitButton.disabled = true;
+        formStatus.textContent = "Training in progress...";
+
+        try {
+          const response = await fetch("/train", {
+            method: "POST",
+            body: formData,
+          });
+
+          if (!response.ok) {
+            throw new Error(`POST /train failed with ${response.status}`);
+          }
+
+          form.reset();
+          setFile(null);
+          formStatus.textContent = "Training complete";
+        } catch (error) {
+          formStatus.textContent = error.message;
+        } finally {
+          submitButton.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
