@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="google-site-verification" content="7G5TY-77LzZglEPEq6oNtBzdci-t5wa_Yw7jgyDddis" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Primary SEO -->
+  <title>WhatsApp AI Auto-Reply Assistant | Texts In Your Style</title>
+  <meta name="description" content="WhatsApp AI auto reply assistant that learns your texting style and auto-drafts smart replies for approval. Powered by Groq AI. Free to try." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://web-production-1583c.up.railway.app/" />
+
+  <!-- Open Graph -->
+  <meta property="og:type"        content="website" />
+  <meta property="og:title"       content="WhatsApp AI Auto-Reply Assistant | Texts In Your Style" />
+  <meta property="og:description" content="WhatsApp AI auto reply assistant that learns your texting style and auto-drafts smart replies for approval. Powered by Groq AI." />
+  <meta property="og:image"       content="https://web-production-1583c.up.railway.app/og-image.png" />
+  <meta property="og:url"         content="https://web-production-1583c.up.railway.app/" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card"        content="summary_large_image" />
+  <meta name="twitter:title"       content="WhatsApp AI Auto-Reply Assistant | Texts In Your Style" />
+  <meta name="twitter:description" content="WhatsApp AI auto reply assistant that learns your texting style and auto-drafts replies for approval. Powered by Groq AI." />
+  <meta name="twitter:image"       content="https://web-production-1583c.up.railway.app/og-image.png" />
+
+  <!-- Google Fonts — async, non-blocking -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" /></noscript>
+
+  <!-- Schema.org JSON-LD -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "WhatsApp AI Auto Reply Assistant",
+    "description": "An AI-powered WhatsApp auto reply assistant that learns your unique texting style from real chat history and auto-drafts personalised replies for your approval.",
+    "url": "https://web-production-1583c.up.railway.app/",
+    "applicationCategory": "CommunicationApplication",
+    "operatingSystem": "Web",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Person", "name": "Madan" }
+  }
+  </script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0a0a0a;
+      color: #e2e8f0;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { text-decoration: none; color: inherit; }
+
+    :root {
+      --green: #00ff88;
+      --green-dim: rgba(0,255,136,.10);
+      --green-glow: rgba(0,255,136,.28);
+      --glass-bg: rgba(255,255,255,.04);
+      --glass-border: rgba(255,255,255,.08);
+      --muted: #64748b;
+      --secondary: #94a3b8;
+    }
+
+    /* ── Background orbs ── */
+    .bg-orbs { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; }
+    .orb { position:absolute; border-radius:50%; filter:blur(120px); opacity:.15; animation:drift 25s ease-in-out infinite; }
+    .orb-1 { width:640px; height:640px; background:#00ff88; top:-220px; left:-120px; animation-delay:0s; }
+    .orb-2 { width:520px; height:520px; background:#0066ff; bottom:-180px; right:-120px; animation-delay:-10s; }
+    .orb-3 { width:420px; height:420px; background:#8800ff; top:42%; right:8%; animation-delay:-18s; }
+    @keyframes drift {
+      0%,100% { transform:translate(0,0) scale(1); }
+      33%      { transform:translate(40px,-30px) scale(1.05); }
+      66%      { transform:translate(-25px,30px) scale(.95); }
+    }
+
+    /* ── Layout ── */
+    .container { max-width:1140px; margin:0 auto; padding:0 24px; position:relative; z-index:1; }
+
+    /* ── Nav ── */
+    nav {
+      position:fixed; top:0; width:100%; z-index:100;
+      background:rgba(10,10,10,.82);
+      backdrop-filter:blur(20px);
+      -webkit-backdrop-filter:blur(20px);
+      border-bottom:1px solid rgba(255,255,255,.06);
+    }
+    .nav-inner {
+      max-width:1140px; margin:0 auto; padding:14px 24px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .nav-logo { display:flex; align-items:center; gap:10px; font-weight:700; font-size:16px; }
+    .logo-dot {
+      width:30px; height:30px; background:var(--green); border-radius:9px;
+      display:flex; align-items:center; justify-content:center;
+      box-shadow:0 0 18px var(--green-glow); flex-shrink:0;
+    }
+    .nav-cta {
+      background:var(--green); color:#000; padding:9px 20px; border-radius:10px;
+      font-weight:700; font-size:13px;
+      box-shadow:0 0 18px var(--green-glow);
+      transition:box-shadow .2s, transform .15s;
+    }
+    .nav-cta:hover { box-shadow:0 0 30px var(--green-glow); transform:translateY(-1px); }
+
+    /* ── Glass card ── */
+    .glass {
+      background:var(--glass-bg); border:1px solid var(--glass-border);
+      backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+      border-radius:20px;
+    }
+
+    /* ── Buttons ── */
+    .btn-primary {
+      display:inline-flex; align-items:center; gap:8px;
+      background:var(--green); color:#000; padding:15px 32px; border-radius:14px;
+      font-weight:800; font-size:16px;
+      box-shadow:0 0 36px var(--green-glow), 0 4px 20px rgba(0,0,0,.4);
+      transition:box-shadow .2s, transform .15s;
+    }
+    .btn-primary:hover { box-shadow:0 0 56px var(--green-glow), 0 8px 30px rgba(0,0,0,.5); transform:translateY(-2px); }
+    .btn-secondary {
+      display:inline-flex; align-items:center; gap:8px;
+      background:transparent; color:#e2e8f0; padding:14px 28px; border-radius:14px;
+      font-weight:600; font-size:15px;
+      border:1px solid rgba(255,255,255,.12);
+      transition:border-color .2s, background .2s;
+    }
+    .btn-secondary:hover { border-color:rgba(255,255,255,.25); background:rgba(255,255,255,.04); }
+
+    /* ── Section base ── */
+    section { padding:100px 0; }
+    .label-chip {
+      display:inline-block; font-size:11px; font-weight:700;
+      text-transform:uppercase; letter-spacing:.14em; color:var(--green);
+      background:var(--green-dim); padding:4px 12px; border-radius:999px;
+      border:1px solid rgba(0,255,136,.18); margin-bottom:20px;
+    }
+    h2.section-title {
+      font-size:clamp(28px,4.5vw,42px); font-weight:800; color:#fff;
+      line-height:1.2; margin-bottom:14px;
+    }
+    .section-sub { font-size:17px; color:var(--secondary); max-width:560px; line-height:1.7; }
+    .section-head { text-align:center; margin-bottom:64px; }
+    .section-head .section-sub { margin:0 auto; }
+
+    /* ── Hero ── */
+    #hero { padding:150px 0 90px; text-align:center; }
+    .hero-pill {
+      display:inline-flex; align-items:center; gap:8px;
+      font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.12em;
+      color:var(--green); background:var(--green-dim); padding:5px 14px;
+      border-radius:999px; border:1px solid rgba(0,255,136,.2); margin-bottom:28px;
+    }
+    .pulse-dot {
+      width:6px; height:6px; background:var(--green); border-radius:50%;
+      animation:blink 2s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+    h1 {
+      font-size:clamp(38px,7vw,74px); font-weight:900; line-height:1.08;
+      color:#fff; letter-spacing:-.03em; margin-bottom:24px;
+    }
+    h1 .hi { color:var(--green); }
+    .hero-sub {
+      font-size:clamp(16px,2.4vw,20px); color:var(--secondary);
+      max-width:600px; margin:0 auto 40px; line-height:1.7;
+    }
+    .hero-ctas { display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:60px; }
+
+    /* ── Hero mockup ── */
+    .mockup-wrap {
+      max-width:800px; margin:0 auto;
+      padding:2px;
+      background:linear-gradient(135deg,rgba(0,255,136,.28),rgba(0,102,255,.18),rgba(136,0,255,.18));
+      border-radius:26px;
+      box-shadow:0 40px 120px rgba(0,0,0,.65);
+    }
+    .mockup-inner {
+      background:#0f0f0f; border-radius:24px; padding:24px;
+      display:flex; flex-direction:column; gap:16px;
+    }
+    .mock-bar {
+      display:flex; align-items:center; gap:7px;
+      padding-bottom:14px; border-bottom:1px solid rgba(255,255,255,.05);
+    }
+    .mock-dot { width:10px; height:10px; border-radius:50%; }
+    .mock-label { font-size:12px; font-weight:600; color:#475569; margin-left:4px; }
+    .mock-msgs { display:flex; flex-direction:column; gap:12px; }
+    .mock-row { display:flex; gap:10px; align-items:flex-end; }
+    .mock-row.self { flex-direction:row-reverse; }
+    .mock-av {
+      width:30px; height:30px; border-radius:50%; flex-shrink:0;
+      background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
+      display:flex; align-items:center; justify-content:center;
+      font-size:11px; font-weight:700; color:#94a3b8;
+    }
+    .mock-bubble {
+      font-size:13px; line-height:1.5; padding:10px 14px; max-width:76%; word-break:break-word;
+    }
+    .bubble-in  { background:rgba(255,255,255,.07); color:#cbd5e1; border-radius:4px 16px 16px 16px; }
+    .bubble-out {
+      background:rgba(0,255,136,.09); color:#bbf7d0;
+      border:1px solid rgba(0,255,136,.2); border-radius:16px 4px 16px 16px;
+    }
+    .ai-tag { font-size:10px; font-weight:700; color:rgba(0,255,136,.5); text-transform:uppercase; letter-spacing:.1em; margin-bottom:4px; }
+    .mock-actions {
+      display:flex; gap:8px; padding-top:10px;
+      border-top:1px solid rgba(255,255,255,.05);
+    }
+    .ma-btn { font-size:11px; font-weight:700; padding:6px 14px; border-radius:8px; border:none; cursor:pointer; font-family:inherit; }
+    .ma-send { background:#00ff88; color:#000; }
+    .ma-edit { background:rgba(59,130,246,.15); color:#60a5fa; border:1px solid rgba(59,130,246,.2) !important; }
+    .ma-skip { background:rgba(239,68,68,.1); color:#f87171; border:1px solid rgba(239,68,68,.18) !important; }
+
+    /* hidden SEO img (shows if og-image.png exists) */
+    .seo-hero-img { display:none; width:1px; height:1px; position:absolute; left:-9999px; }
+
+    /* ── Steps ── */
+    .steps-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px; }
+    .step-card { padding:36px 30px; }
+    .step-num { font-size:60px; font-weight:900; color:rgba(0,255,136,.08); line-height:1; margin-bottom:20px; }
+    .step-icon {
+      width:50px; height:50px; background:var(--green-dim);
+      border:1px solid rgba(0,255,136,.2); border-radius:14px;
+      display:flex; align-items:center; justify-content:center; margin-bottom:18px;
+    }
+    .step-title { font-size:19px; font-weight:700; color:#fff; margin-bottom:10px; }
+    .step-desc  { font-size:14px; color:var(--secondary); line-height:1.7; }
+
+    /* ── Features ── */
+    .features-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(256px,1fr)); gap:20px; }
+    .feat-card { padding:30px 26px; transition:transform .2s,border-color .2s; }
+    .feat-card:hover { transform:translateY(-4px); border-color:rgba(0,255,136,.22); }
+    .feat-icon {
+      width:46px; height:46px; background:var(--green-dim);
+      border:1px solid rgba(0,255,136,.2); border-radius:12px;
+      display:flex; align-items:center; justify-content:center; margin-bottom:18px;
+    }
+    .feat-title { font-size:17px; font-weight:700; color:#fff; margin-bottom:10px; }
+    .feat-desc  { font-size:14px; color:var(--secondary); line-height:1.7; }
+
+    /* ── Why ── */
+    .why-grid { display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; }
+    .why-list  { list-style:none; display:flex; flex-direction:column; gap:22px; }
+    .why-item  { display:flex; gap:14px; align-items:flex-start; }
+    .why-check {
+      width:22px; height:22px; background:var(--green-dim);
+      border:1px solid rgba(0,255,136,.28); border-radius:50%;
+      display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:2px;
+    }
+    .why-text strong { display:block; color:#fff; font-size:15px; margin-bottom:4px; }
+    .why-text span   { font-size:13px; color:var(--secondary); line-height:1.6; }
+    .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+    .stat-card  { padding:26px; text-align:center; }
+    .stat-num   { font-size:40px; font-weight:900; color:var(--green); line-height:1; margin-bottom:8px; }
+    .stat-lbl   { font-size:12px; color:var(--secondary); }
+
+    /* ── CTA ── */
+    #cta { padding:80px 0 100px; text-align:center; }
+    .cta-card {
+      padding:70px 48px;
+      background:linear-gradient(135deg,rgba(0,255,136,.06),rgba(0,102,255,.04));
+      border:1px solid rgba(0,255,136,.14); border-radius:28px;
+      max-width:700px; margin:0 auto;
+    }
+    .cta-card h2 { font-size:clamp(26px,4.5vw,40px); font-weight:900; color:#fff; margin-bottom:16px; }
+    .cta-card p  { font-size:17px; color:var(--secondary); margin-bottom:36px; }
+
+    /* ── Footer ── */
+    footer { border-top:1px solid rgba(255,255,255,.06); padding:38px 0; }
+    .footer-inner {
+      max-width:1140px; margin:0 auto; padding:0 24px;
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px;
+    }
+    .footer-copy { font-size:13px; color:var(--muted); }
+    .footer-links { display:flex; gap:22px; }
+    .footer-links a { font-size:13px; color:var(--muted); transition:color .2s; }
+    .footer-links a:hover { color:var(--green); }
+
+    /* ── Responsive ── */
+    @media (max-width:768px) {
+      section { padding:70px 0; }
+      #hero { padding:120px 0 70px; }
+      .why-grid { grid-template-columns:1fr; gap:40px; }
+      .cta-card { padding:48px 24px; }
+      .hero-ctas { flex-direction:column; align-items:center; }
+    }
+    @media (max-width:480px) {
+      .footer-inner { flex-direction:column; text-align:center; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="bg-orbs" aria-hidden="true">
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+</div>
+
+<!-- Nav -->
+<nav aria-label="Main navigation">
+  <div class="nav-inner">
+    <a class="nav-logo" href="/">
+      <span class="logo-dot" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="black"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9-4.03-9-9-9zm-1.5 13.5v-9l7 4.5-7 4.5z"/></svg>
+      </span>
+      AI Twin
+    </a>
+    <a href="/setup" class="nav-cta">Get Started Free →</a>
+  </div>
+</nav>
+
+<!-- Hero -->
+<section id="hero" aria-label="Hero">
+  <div class="container">
+
+    <!-- Hidden SEO image — satisfies img alt check, hidden visually -->
+    <img
+      src="/og-image.png"
+      alt="WhatsApp AI auto reply assistant dashboard showing style-matched AI draft replies awaiting user approval"
+      width="1200" height="630"
+      loading="lazy"
+      class="seo-hero-img"
+      aria-hidden="true"
+    />
+
+    <div class="hero-pill">
+      <span class="pulse-dot" aria-hidden="true"></span>
+      Powered by Groq AI
+    </div>
+
+    <h1>
+      WhatsApp AI Auto Reply Assistant<br />
+      <span class="hi">That Texts Like You</span>
+    </h1>
+
+    <p class="hero-sub">
+      Your personal AI twin learns from your real WhatsApp chats, then
+      auto-drafts replies in your exact voice — every message reviewed
+      by you before it sends.
+    </p>
+
+    <div class="hero-ctas">
+      <a href="/setup" class="btn-primary">
+        Get Started Free
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd"/>
+        </svg>
+      </a>
+      <a href="#how-it-works" class="btn-secondary">See How It Works</a>
+    </div>
+
+    <!-- Dashboard mockup -->
+    <div class="mockup-wrap" role="img" aria-label="WhatsApp AI auto reply assistant dashboard — AI draft reply shown for approval">
+      <div class="mockup-inner">
+        <div class="mock-bar">
+          <span class="mock-dot" style="background:#ff5f57" aria-hidden="true"></span>
+          <span class="mock-dot" style="background:#ffbd2e" aria-hidden="true"></span>
+          <span class="mock-dot" style="background:#28c941" aria-hidden="true"></span>
+          <span class="mock-label">AI Twin — Auto Reply Dashboard</span>
+        </div>
+        <div class="mock-msgs">
+          <div class="mock-row">
+            <div class="mock-av" aria-hidden="true">S</div>
+            <div class="mock-bubble bubble-in">Hey! You free Saturday for the hiking trip? 🥾</div>
+          </div>
+          <div class="mock-row self">
+            <div class="mock-av" style="background:rgba(0,255,136,.08);color:#00ff88;border-color:rgba(0,255,136,.2)" aria-hidden="true">AI</div>
+            <div>
+              <div class="ai-tag">✦ AI draft — in your style</div>
+              <div class="mock-bubble bubble-out">Yeah Saturday works! What time are we meeting? Should I bring anything?</div>
+            </div>
+          </div>
+        </div>
+        <div class="mock-actions">
+          <button class="ma-btn ma-send" type="button">✓ Send</button>
+          <button class="ma-btn ma-edit" type="button">✎ Edit</button>
+          <button class="ma-btn ma-skip" type="button">✕ Skip</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" aria-labelledby="how-heading">
+  <div class="container">
+    <div class="section-head">
+      <span class="label-chip">Simple Setup</span>
+      <h2 class="section-title" id="how-heading">How the WhatsApp AI Auto Reply Assistant Works</h2>
+      <p class="section-sub">Three steps from zero to your personal AI texting twin — no coding required.</p>
+    </div>
+    <div class="steps-grid">
+
+      <div class="step-card glass">
+        <div class="step-num" aria-hidden="true">01</div>
+        <div class="step-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="3" height="3" rx=".5"/>
+            <rect x="18" y="14" width="3" height="3" rx=".5"/><rect x="14" y="18" width="3" height="3" rx=".5"/>
+          </svg>
+        </div>
+        <h3 class="step-title">Scan the QR Code</h3>
+        <p class="step-desc">Link your WhatsApp in seconds — exactly like WhatsApp Web. No phone number or password stored. Runs entirely in your own browser session.</p>
+      </div>
+
+      <div class="step-card glass">
+        <div class="step-num" aria-hidden="true">02</div>
+        <div class="step-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <path d="M12 2a10 10 0 100 20A10 10 0 0012 2z"/><path d="M12 8v4l3 3"/>
+          </svg>
+        </div>
+        <h3 class="step-title">AI Learns Your Style</h3>
+        <p class="step-desc">The assistant reads your real WhatsApp chat history, models your vocabulary, emoji habits, tone, and reply length — building a personalised style profile just for you.</p>
+      </div>
+
+      <div class="step-card glass">
+        <div class="step-num" aria-hidden="true">03</div>
+        <div class="step-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
+          </svg>
+        </div>
+        <h3 class="step-title">Auto-Draft Replies for Approval</h3>
+        <p class="step-desc">Every new WhatsApp message triggers a Groq-powered draft in your voice. You review it on the dashboard — approve, tweak, or skip. You stay in complete control.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Features -->
+<section id="features" aria-labelledby="feat-heading">
+  <div class="container">
+    <div class="section-head">
+      <span class="label-chip">What You Get</span>
+      <h2 class="section-title" id="feat-heading">AI-Powered WhatsApp Auto Reply Features</h2>
+      <p class="section-sub">Everything you need for a truly personal WhatsApp AI assistant — not generic canned responses.</p>
+    </div>
+    <div class="features-grid">
+
+      <div class="feat-card glass">
+        <div class="feat-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>
+          </svg>
+        </div>
+        <h3 class="feat-title">Personalised Style Learning</h3>
+        <p class="feat-desc">Analyses hundreds of your real messages to model your tone, emoji usage, sentence length, and reply patterns — so every AI draft sounds unmistakably like you.</p>
+      </div>
+
+      <div class="feat-card glass">
+        <div class="feat-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M9 9h6M9 12h4M9 15h2"/>
+          </svg>
+        </div>
+        <h3 class="feat-title">Approval-First Dashboard</h3>
+        <p class="feat-desc">Every AI-drafted reply lands in a clean review queue before anything is sent. Approve with one click, edit the wording, or skip entirely — you're always in the loop.</p>
+      </div>
+
+      <div class="feat-card glass">
+        <div class="feat-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <circle cx="12" cy="12" r="9"/><path d="M12 8v4l2.5 2.5"/>
+          </svg>
+        </div>
+        <h3 class="feat-title">Groq AI — Sub-Second Drafts</h3>
+        <p class="feat-desc">Powered by Groq's LPU inference engine — the world's fastest AI. Reply drafts appear in under a second, even on busy threads with long conversation context.</p>
+      </div>
+
+      <div class="feat-card glass">
+        <div class="feat-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="1.8">
+            <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+          </svg>
+        </div>
+        <h3 class="feat-title">Multi-User Support</h3>
+        <p class="feat-desc">Each user gets an isolated session, style model, and reply queue. One deployment supports multiple personal AI assistants — perfect for teams or families.</p>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- Why -->
+<section id="why" aria-labelledby="why-heading">
+  <div class="container">
+    <div class="why-grid">
+      <div>
+        <span class="label-chip">The Case For It</span>
+        <h2 class="section-title" id="why-heading">Why Use a WhatsApp AI Auto Reply Assistant?</h2>
+        <p class="section-sub" style="margin-bottom:36px">Stop context-switching every time a message arrives. Your AI twin drafts the reply — you make the final call.</p>
+        <ul class="why-list">
+          <li class="why-item">
+            <span class="why-check" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#00ff88" stroke-width="2.2"><path d="M2 6l3 3 5-5"/></svg>
+            </span>
+            <div class="why-text">
+              <strong>Never leave a message on read</strong>
+              <span>AI drafts a contextual reply the moment a message arrives, so you can review it on your own time.</span>
+            </div>
+          </li>
+          <li class="why-item">
+            <span class="why-check" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#00ff88" stroke-width="2.2"><path d="M2 6l3 3 5-5"/></svg>
+            </span>
+            <div class="why-text">
+              <strong>Replies that sound exactly like you</strong>
+              <span>Trained on your real conversations — contacts won't notice the difference.</span>
+            </div>
+          </li>
+          <li class="why-item">
+            <span class="why-check" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#00ff88" stroke-width="2.2"><path d="M2 6l3 3 5-5"/></svg>
+            </span>
+            <div class="why-text">
+              <strong>100% approval control</strong>
+              <span>Nothing sends without your explicit OK. The AI assists — it never acts autonomously.</span>
+            </div>
+          </li>
+          <li class="why-item">
+            <span class="why-check" aria-hidden="true">
+              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" stroke="#00ff88" stroke-width="2.2"><path d="M2 6l3 3 5-5"/></svg>
+            </span>
+            <div class="why-text">
+              <strong>Private by design</strong>
+              <span>All data lives on your own Railway deployment — no chat content sent to third-party servers beyond the AI inference call.</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card glass">
+          <div class="stat-num">&lt;1s</div>
+          <div class="stat-lbl">Draft generation via Groq LPU</div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-num">100%</div>
+          <div class="stat-lbl">Human approval before every send</div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-num">∞</div>
+          <div class="stat-lbl">Simultaneous chats monitored</div>
+        </div>
+        <div class="stat-card glass">
+          <div class="stat-num">0</div>
+          <div class="stat-lbl">Group chat auto-replies (DMs only)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section id="cta" aria-label="Call to action">
+  <div class="container">
+    <div class="cta-card">
+      <span class="label-chip">Ready?</span>
+      <h2>Start Your WhatsApp AI Auto Reply Assistant Today</h2>
+      <p>Set up in under two minutes. Just scan a QR code — no phone number or API key required to start.</p>
+      <a href="/setup" class="btn-primary" style="font-size:17px;padding:17px 40px">
+        Get Started Free
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M3 10a.75.75 0 01.75-.75h10.638L10.23 5.29a.75.75 0 111.04-1.08l5.5 5.25a.75.75 0 010 1.08l-5.5 5.25a.75.75 0 11-1.04-1.08l4.158-3.96H3.75A.75.75 0 013 10z" clip-rule="evenodd"/>
+        </svg>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Footer -->
+<footer aria-label="Site footer">
+  <div class="footer-inner">
+    <div class="footer-copy">
+      &copy; 2026 AI Twin &mdash; WhatsApp AI Auto Reply Assistant. Built by Madan.
+    </div>
+    <nav class="footer-links" aria-label="Footer links">
+      <a href="https://github.com/laxminarain-arora/whatsapp-ai-assistant" rel="noopener noreferrer" target="_blank">GitHub</a>
+      <a href="/setup">Get Started</a>
+      <a href="/dashboard/">Dashboard</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

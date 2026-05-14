@@ -31,7 +31,9 @@
     .badge.logged_in { background:rgba(34,197,94,.12); color:#22c55e; }
     .badge.scraping  { background:rgba(34,197,94,.12); color:#22c55e; animation:bdgPulse 1.2s infinite; }
     .badge.training  { background:rgba(168,85,247,.12); color:#c084fc; animation:bdgPulse 1.2s infinite; }
-    .badge.listening { background:rgba(34,197,94,.12); color:#22c55e; animation:bdgPulse 2s infinite; }
+    .badge.listening      { background:rgba(34,197,94,.12); color:#22c55e; animation:bdgPulse 2s infinite; }
+    .badge.waiting_wa     { background:rgba(234,179,8,.12); color:#fbbf24; animation:bdgPulse 1.5s infinite; }
+    .badge.selector_retry { background:rgba(249,115,22,.12); color:#fb923c; animation:bdgPulse 1s infinite; }
     .badge.done      { background:rgba(34,197,94,.12); color:#22c55e; }
     .badge.error     { background:rgba(239,68,68,.12); color:#f87171; }
     @keyframes bdgPulse { 0%,100%{opacity:1} 50%{opacity:.45} }
@@ -506,25 +508,34 @@ function renderScraperState(s) {
 
 // ── Listener state ────────────────────────────────────────────────────────────
 const LISTENER_PHASES = {
-  idle:       ['Idle',        'Not running'],
-  starting:   ['Starting',    'Launching Chrome…'],
-  waiting_qr: ['Waiting QR',  'Scan QR at /qr.html'],
-  listening:  ['Listening ●', 'Watching for new messages…'],
-  error:      ['Error',       ''],
+  idle:           ['Idle',           'Not running'],
+  starting:       ['Starting',       'Launching Chrome…'],
+  waiting_qr:     ['Waiting QR',     'Scan QR at /qr.html'],
+  waiting_wa:     ['Waiting WA…',    'Connecting to WhatsApp Web…'],
+  selector_retry: ['Selector Retry', ''],
+  listening:      ['Listening ●',    'Watching for new messages…'],
+  error:          ['Error',          ''],
+};
+
+const PHASE_BADGE_CLASS = {
+  waiting_qr:     'waiting',
+  waiting_wa:     'waiting_wa',
+  selector_retry: 'selector_retry',
+  listening:      'listening',
 };
 
 function renderListenerState(s) {
   const [lbl, msg] = LISTENER_PHASES[s.phase] || [s.phase, ''];
   const badge = document.getElementById('listenerBadge');
   badge.textContent = lbl;
-  badge.className = 'badge ' + ({'waiting_qr':'waiting','listening':'listening'}[s.phase] || s.phase);
+  badge.className = 'badge ' + (PHASE_BADGE_CLASS[s.phase] || s.phase);
 
   document.getElementById('listenerMsg').textContent =
-    s.phase === 'error' ? (s.error || 'Unknown error') : msg;
+    (s.phase === 'error' || s.phase === 'selector_retry') ? (s.error || msg) : msg;
 
   document.getElementById('statProcessed').textContent = s.processed || 0;
 
-  const running = s.phase === 'listening' || s.phase === 'starting' || s.phase === 'waiting_qr';
+  const running = ['listening','starting','waiting_qr','waiting_wa','selector_retry'].includes(s.phase);
   document.getElementById('btnListen').disabled     = running;
   document.getElementById('btnStopListen').disabled = !running;
   document.getElementById('btnListen').textContent  = running ? 'Running…' : 'Start Listener';

@@ -84,6 +84,7 @@ function discover(page, session, key) {
     const vh = window.innerHeight, vw = window.innerWidth;
 
     if (k === 'chatList') {
+      if (document.querySelector('[data-testid="chat-list"]')) return '[data-testid="chat-list"]';
       if (document.querySelector('#pane-side')) return '#pane-side';
       const cands = Array.from(document.querySelectorAll('div')).filter(el => {
         const r = el.getBoundingClientRect(), cs = window.getComputedStyle(el);
@@ -94,6 +95,8 @@ function discover(page, session, key) {
     }
 
     if (k === 'msgPanel') {
+      if (document.querySelector('[data-testid="conversation-panel-messages"]'))
+        return '[data-testid="conversation-panel-messages"]';
       if (document.querySelector('#main')) {
         const cands = Array.from(document.querySelectorAll('#main div')).filter(el => {
           const r = el.getBoundingClientRect(), cs = window.getComputedStyle(el);
@@ -140,6 +143,40 @@ async function resolveStr(page, session, key) {
   const cached = session.elementCache.get(key);
   if (cached) { const el = await page.$(cached).catch(() => null); if (el) return cached; session.elementCache.delete(key); }
   return discover(page, session, key);
+}
+
+// ─── Stable selector constants (data-testid survives WA CSS class rotations) ──
+
+const CHAT_LIST_SELECTORS = ['[data-testid="chat-list"]', '#pane-side'];
+const MSG_PANEL_SELECTORS = ['[data-testid="conversation-panel-messages"]', '#main'];
+
+// ─── Wait for element with MutationObserver fallback ──────────────────────────
+
+async function waitForElWithObserver(page, selectors, timeout = 10_000) {
+  for (const sel of selectors) {
+    const el = await page.$(sel).catch(() => null);
+    if (el) return sel;
+  }
+  const winner = await new Promise(resolve => {
+    let settled = false;
+    const done = (val) => { if (!settled) { settled = true; resolve(val); } };
+    setTimeout(() => done(null), timeout);
+    for (const sel of selectors) {
+      page.waitForSelector(sel, { timeout }).then(() => done(sel)).catch(() => {});
+    }
+  });
+  if (winner) return winner;
+  // MutationObserver fallback when waitForSelector exhausted
+  return page.evaluate((sels, ms) => new Promise(resolve => {
+    for (const s of sels) { if (document.querySelector(s)) { resolve(s); return; } }
+    const timer = setTimeout(() => { obs.disconnect(); resolve(null); }, ms);
+    const obs = new MutationObserver(() => {
+      for (const s of sels) {
+        if (document.querySelector(s)) { clearTimeout(timer); obs.disconnect(); resolve(s); return; }
+      }
+    });
+    obs.observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+  }), selectors, Math.round(timeout / 2)).catch(() => null);
 }
 
 // ─── Send via mouse + keyboard ─────────────────────────────────────────────────
@@ -407,19 +444,39 @@ async function launchBrowser(session) {
 async function waitForLogin(page, session, onWaiting) {
   await page.goto('https://web.whatsapp.com', { waitUntil: 'domcontentloaded', timeout: 30_000 });
   session.elementCache.clear();
-  const alreadyIn = await getEl(page, session, 'chatList', 3000).then(() => true).catch(() => false);
-  if (!alreadyIn) {
-    if (onWaiting) onWaiting();
-    console.log(`[${session.username}][Browser] Waiting for WhatsApp Web login…`);
-    await getEl(page, session, 'chatList', 300_000);
+
+  // Fast path: already logged in
+  const alreadyIn = await waitForElWithObserver(page, CHAT_LIST_SELECTORS, 4000).catch(() => null);
+  if (alreadyIn) {
+    session.elementCache.set('chatList', alreadyIn);
+    console.log(`[${session.username}][Browser] Already logged in ✅`);
+    await sleep(2000);
+    return;
   }
-  console.log(`[${session.username}][Browser] Logged in ✅`);
-  await sleep(3000);
+
+  if (onWaiting) onWaiting();
+  console.log(`[${session.username}][Browser] Waiting for WhatsApp Web login…`);
+
+  // Retry with 10s per attempt until chat list appears (no hard 300s global timeout)
+  let attempt = 0;
+  while (true) {
+    attempt++;
+    console.log(`[${session.username}][Browser] Selector attempt ${attempt} (10s window)…`);
+    const found = await waitForElWithObserver(page, CHAT_LIST_SELECTORS, 10_000).catch(() => null);
+    if (found) {
+      session.elementCache.set('chatList', found);
+      console.log(`[${session.username}][Browser] Logged in ✅ (found: ${found})`);
+      await sleep(3000);
+      return;
+    }
+    console.log(`[${session.username}][Browser] Chat list not yet visible — retrying in 3s…`);
+    await sleep(3000);
+  }
 }
 
 // ─── Message extraction ────────────────────────────────────────────────────────
 
-const MSG_SEL = '.copyable-text[data-pre-plain-text]';
+const MSG_SEL = '[data-pre-plain-text]';
 
 async function loadAllMessages(page, session) {
   let prevCount = -1, stable = 0;
@@ -500,13 +557,20 @@ async function scrapeAllChats(page, session) {
       const panel = document.querySelector(panelSel);
       if (!panel) return [];
       const vw = window.innerWidth;
-      return Array.from(panel.querySelectorAll('[tabindex="-1"]'))
+      const rowSel = '[data-testid="cell-frame-container"]';
+      const els = panel.querySelectorAll(rowSel).length
+        ? panel.querySelectorAll(rowSel)
+        : panel.querySelectorAll('[tabindex="-1"]');
+      return Array.from(els)
         .filter(el => {
           const r = el.getBoundingClientRect();
           return r.height > 40 && r.height < 130 && r.width > vw * 0.15;
         })
         .map(el => {
-          const t = el.querySelector('span[title]') || el.querySelector('[title]');
+          const t = el.querySelector('[data-testid="cell-frame-title"] span[title]') ||
+                    el.querySelector('[data-testid="cell-frame-title"]') ||
+                    el.querySelector('span[title]') ||
+                    el.querySelector('[title]');
           if (!t) return null;
 
           // Skip group chats: groups show "SenderName: message" in subtitle
@@ -514,7 +578,7 @@ async function scrapeAllChats(page, session) {
                         el.querySelector('[data-testid*="secondary"]');
           const subtitle = (subEl?.innerText || subEl?.textContent || '').trim();
           const m = subtitle.match(/^([^:\n]{1,40}):\s/);
-          if (m && m[1].toLowerCase() !== 'you') return null;  // group
+          if (m && m[1].toLowerCase() !== 'you') return null;
 
           const hasGroupIcon = Array.from(el.querySelectorAll('[data-icon]'))
             .some(ic => (ic.getAttribute('data-icon') || '').toLowerCase().includes('group'));
@@ -538,7 +602,8 @@ async function scrapeAllChats(page, session) {
           if (!panel) return null;
           for (const el of panel.querySelectorAll('span[title], [title]')) {
             if (el.getAttribute('title') !== t) continue;
-            const row = el.closest('[tabindex="-1"]') || el.parentElement;
+            const row = el.closest('[data-testid="cell-frame-container"]') ||
+                        el.closest('[tabindex="-1"]') || el.parentElement;
             if (row) {
               const r = row.getBoundingClientRect();
               if (r.width > 0 && r.height > 0)
@@ -612,7 +677,8 @@ function phoneFromName(name) {
 async function getUnreadChatNames(page) {
   return page.evaluate(() => {
     const vh = window.innerHeight, vw = window.innerWidth;
-    const panel = document.querySelector('#pane-side') ||
+    const panel = document.querySelector('[data-testid="chat-list"]') ||
+                  document.querySelector('#pane-side') ||
                   Array.from(document.querySelectorAll('div')).find(el => {
                     const r = el.getBoundingClientRect(), cs = window.getComputedStyle(el);
                     return r.left < vw * 0.4 && r.top > vh * 0.1 && r.height > vh * 0.4 &&
@@ -620,7 +686,10 @@ async function getUnreadChatNames(page) {
                   });
     if (!panel) return [];
 
-    const rows = Array.from(panel.querySelectorAll('[tabindex="-1"]')).filter(el => {
+    const rows = Array.from(
+      panel.querySelectorAll('[data-testid="cell-frame-container"]') ||
+      panel.querySelectorAll('[tabindex="-1"]')
+    ).filter(el => {
       const r = el.getBoundingClientRect();
       return r.height > 40 && r.height < 130 && r.width > vw * 0.15 && r.width < vw * 0.45;
     });
@@ -628,15 +697,24 @@ async function getUnreadChatNames(page) {
     const results = [];
     for (const row of rows) {
       const rowRect = row.getBoundingClientRect();
-      const hasUnread = Array.from(row.querySelectorAll('span, div')).some(el => {
-        const r = el.getBoundingClientRect(), text = (el.textContent || '').trim();
-        return /^\d+$/.test(text) &&
-               r.width > 0 && r.width < 40 && r.height > 0 && r.height < 40 &&
-               r.left > rowRect.left + rowRect.width * 0.55;
-      });
+
+      // Unread badge: prefer data-testid, fall back to position heuristic
+      const unreadBadge = row.querySelector('[data-testid="icon-unread-count"]');
+      const hasUnread = unreadBadge
+        ? true
+        : Array.from(row.querySelectorAll('span, div')).some(el => {
+            const r = el.getBoundingClientRect(), text = (el.textContent || '').trim();
+            return /^\d+$/.test(text) &&
+                   r.width > 0 && r.width < 40 && r.height > 0 && r.height < 40 &&
+                   r.left > rowRect.left + rowRect.width * 0.55;
+          });
       if (!hasUnread) continue;
 
-      const titleEl = row.querySelector('span[title]') || row.querySelector('[title]');
+      // Title: prefer data-testid
+      const titleEl = row.querySelector('[data-testid="cell-frame-title"] span[title]') ||
+                      row.querySelector('[data-testid="cell-frame-title"]') ||
+                      row.querySelector('span[title]') ||
+                      row.querySelector('[title]');
       if (!titleEl?.getAttribute('title')) continue;
 
       // Skip group chats — subtitle shows "SenderName: message" for groups
@@ -644,7 +722,7 @@ async function getUnreadChatNames(page) {
                     row.querySelector('[data-testid*="secondary"]');
       const subtitle = (subEl?.innerText || subEl?.textContent || '').trim();
       const senderMatch = subtitle.match(/^([^:\n]{1,40}):\s/);
-      if (senderMatch && senderMatch[1].toLowerCase() !== 'you') continue;  // group
+      if (senderMatch && senderMatch[1].toLowerCase() !== 'you') continue;
 
       const hasGroupIcon = Array.from(row.querySelectorAll('[data-icon]'))
         .some(ic => (ic.getAttribute('data-icon') || '').toLowerCase().includes('group'));
@@ -657,7 +735,7 @@ async function getUnreadChatNames(page) {
         const id = c.getAttribute?.('data-id');
         if (id && (id.includes('@s.whatsapp.net') || id.includes('@g.us'))) { jid = id; break; }
       }
-      if (jid && jid.includes('@g.us')) continue;  // definitive group check
+      if (jid && jid.includes('@g.us')) continue;
 
       results.push({ name: titleEl.getAttribute('title'), jid: jid || '' });
     }
@@ -678,7 +756,8 @@ async function processUnreadChat(page, chatInfo, session) {
     if (!panel) return null;
     for (const el of panel.querySelectorAll('span[title], [title]')) {
       if (el.getAttribute('title') !== name) continue;
-      const row = el.closest('[tabindex="-1"]') || el.parentElement;
+      const row = el.closest('[data-testid="cell-frame-container"]') ||
+                  el.closest('[tabindex="-1"]') || el.parentElement;
       if (row) {
         const r = row.getBoundingClientRect();
         if (r.width > 0 && r.height > 0)
@@ -782,26 +861,102 @@ async function startListener(username, broadcast) {
   const db      = getDb(username);
   if (broadcast) session.listenerBroadcast = broadcast;
 
-  if (session.listenerState.phase === 'listening' || session.listenerState.phase === 'starting')
+  const active = ['listening', 'starting', 'waiting_qr', 'waiting_wa'];
+  if (active.includes(session.listenerState.phase))
     throw new Error(`Listener already running (phase: ${session.listenerState.phase})`);
 
   await db.init();
   setListenerState(session, { phase: 'starting', processed: 0, error: null });
 
+  let page;
   try {
-    const { page } = await launchBrowser(session);
-    const chatListVisible = await getEl(page, session, 'chatList', 3000).then(() => true).catch(() => false);
-    if (!chatListVisible) {
-      setListenerState(session, { phase: 'waiting_qr' });
-      await waitForLogin(page, session, () => setListenerState(session, { phase: 'waiting_qr' }));
-    }
-    setListenerState(session, { phase: 'listening' });
-    console.log(`[${username}][Listener] Now watching for new messages…`);
-    pollLoop(page, session).catch(err => setListenerState(session, { phase: 'error', error: err.message }));
+    ({ page } = await launchBrowser(session));
   } catch (err) {
     setListenerState(session, { phase: 'error', error: err.message });
-    console.error(`[${username}][Listener] Fatal:`, err.message);
+    console.error(`[${username}][Listener] Browser launch failed:`, err.message);
+    return;
   }
+
+  // Check if already logged in (fast path)
+  const alreadyIn = await waitForElWithObserver(page, CHAT_LIST_SELECTORS, 4000).catch(() => null);
+  if (!alreadyIn) {
+    await page.goto('https://web.whatsapp.com', { waitUntil: 'domcontentloaded', timeout: 30_000 })
+      .catch(() => {});
+    session.elementCache.clear();
+    setListenerState(session, { phase: 'waiting_qr' });
+    console.log(`[${username}][Listener] Waiting for WhatsApp QR scan…`);
+
+    // Capture QR from Puppeteer canvas every 3s while waiting for scan
+    const qrFile = path.join(__dirname, 'qr.tmp');
+    const qrCapture = setInterval(async () => {
+      if (session.listenerState.phase !== 'waiting_qr') { clearInterval(qrCapture); return; }
+      try {
+        const result = await page.evaluate(() => {
+          const ref = document.querySelector('[data-ref]')?.getAttribute('data-ref');
+          if (ref && ref.length > 20) return { qr: ref };
+          const canvas = document.querySelector('[data-testid="qrcode"] canvas') ||
+                         document.querySelector('canvas[aria-label]') ||
+                         document.querySelector('canvas');
+          if (canvas && canvas.width > 50) {
+            try { return { dataUrl: canvas.toDataURL('image/png') }; } catch {}
+          }
+          return null;
+        }).catch(() => null);
+        if (result) fs.writeFileSync(qrFile, JSON.stringify({ ...result, ts: Date.now() }), 'utf8');
+      } catch {}
+    }, 3000);
+
+    // Wait for QR scan: chat list appears once WhatsApp is authenticated
+    while (session.listenerState.phase === 'waiting_qr') {
+      const found = await waitForElWithObserver(page, CHAT_LIST_SELECTORS, 8_000).catch(() => null);
+      if (found) {
+        clearInterval(qrCapture);
+        session.elementCache.set('chatList', found);
+        console.log(`[${username}][Listener] QR scanned — chat list ready ✅`);
+        break;
+      }
+      await sleep(2000);
+    }
+    if (session.listenerState.phase === 'idle') return;
+    try { fs.unlinkSync(qrFile); } catch {}
+  } else {
+    session.elementCache.set('chatList', alreadyIn);
+  }
+
+  // Already past QR — wait for chat list to fully load (handles post-QR WA loading)
+  let attempt = 0;
+  while (true) {
+    const phase = session.listenerState.phase;
+    if (phase === 'idle') return;
+
+    attempt++;
+    const cached = session.elementCache.get('chatList');
+    const stillThere = cached ? !!(await page.$(cached).catch(() => null)) : false;
+    if (stillThere) break;
+
+    setListenerState(session, { phase: attempt === 1 ? 'waiting_wa' : 'selector_retry',
+                                 error: attempt > 1 ? `Attempt ${attempt}: reconnecting…` : null });
+    console.log(`[${username}][Listener] Chat-list check attempt ${attempt}…`);
+
+    const found = await waitForElWithObserver(page, CHAT_LIST_SELECTORS, 10_000).catch(() => null);
+    if (found) {
+      session.elementCache.set('chatList', found);
+      console.log(`[${username}][Listener] Chat list confirmed (${found}) ✅`);
+      break;
+    }
+
+    console.log(`[${username}][Listener] Chat list not confirmed (attempt ${attempt}) — retrying in 3s…`);
+    await sleep(3000);
+  }
+
+  if (session.listenerState.phase === 'idle') return;
+
+  setListenerState(session, { phase: 'listening', error: null });
+  console.log(`[${username}][Listener] Now watching for new messages…`);
+  pollLoop(page, session).catch(err => {
+    console.error(`[${username}][Listener] Poll loop crashed:`, err.message);
+    setListenerState(session, { phase: 'error', error: err.message });
+  });
 }
 
 function stopListener(username) {

@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /scrape/
+
+Sitemap: https://web-production-1583c.up.railway.app/sitemap.xml

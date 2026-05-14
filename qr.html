@@ -112,32 +112,48 @@
   </div>
 
 <script>
-  let timerInterval = null;
+  let timerInterval  = null;
   let refreshTimeout = null;
-  let pollInterval   = null;
 
-  const ACTIVE_PHASES = new Set(['starting', 'waiting_qr', 'listening']);
+  // All phases where the listener is running (includes new phases from scraper.js)
+  const ACTIVE_PHASES = new Set([
+    'starting', 'waiting_qr', 'waiting_wa', 'selector_retry', 'listening'
+  ]);
 
-  function showWaiting(msg, listenerPhase) {
+  const PHASE_MSG = {
+    starting:       ['Launching Chrome…',             'Listener is starting up, please wait…'],
+    waiting_qr:     ['Waiting for QR…',               'QR code is loading from the browser — almost there…'],
+    waiting_wa:     ['Connecting to WhatsApp…',        'QR scanned — WhatsApp Web is loading…'],
+    selector_retry: ['Reconnecting…',                  'Having trouble connecting — retrying automatically…'],
+    listening:      ['Connected ✓',                    'Already connected to WhatsApp — no QR needed.'],
+    error:          ['Listener error',                 'An error occurred — restart the listener on the dashboard.'],
+    idle:           ['Listener not running',           'Start the listener on the dashboard first.'],
+  };
+
+  function showWaiting(phase, extraMsg) {
     document.getElementById('qrWaiting').classList.remove('hidden');
     document.getElementById('qrImage').classList.add('hidden');
     document.getElementById('timerWrap').classList.add('hidden');
-    document.getElementById('waitMsg').textContent = msg || 'Waiting for QR…';
+    clearInterval(timerInterval);
+    clearTimeout(refreshTimeout);
 
-    const hint = document.getElementById('waitHint');
-    if (listenerPhase === 'listening') {
-      hint.textContent = 'Already connected to WhatsApp — no QR needed.';
-      hint.className = 'text-green-500/70 text-xs text-center px-6';
-    } else if (ACTIVE_PHASES.has(listenerPhase)) {
-      hint.textContent = 'Listener is starting up — QR will appear in a moment…';
-      hint.className = 'text-slate-500 text-xs text-center px-6';
+    const [label, hint] = PHASE_MSG[phase] || PHASE_MSG.idle;
+    document.getElementById('waitMsg').textContent  = extraMsg || label;
+    const hintEl = document.getElementById('waitHint');
+    hintEl.textContent = hint;
+
+    if (phase === 'listening') {
+      hintEl.className = 'text-green-500/70 text-xs text-center px-6';
+    } else if (phase === 'error') {
+      hintEl.className = 'text-red-400/80 text-xs text-center px-6';
+    } else if (ACTIVE_PHASES.has(phase)) {
+      hintEl.className = 'text-slate-500 text-xs text-center px-6';
     } else {
-      hint.textContent = 'Start the listener on the dashboard first.';
-      hint.className = 'text-slate-600 text-xs text-center px-6';
+      hintEl.className = 'text-slate-600 text-xs text-center px-6';
     }
 
     document.getElementById('qrStatus').textContent =
-      ACTIVE_PHASES.has(listenerPhase) ? 'Polling every 3 seconds…' : 'Listener not running';
+      ACTIVE_PHASES.has(phase) ? 'Polling every 3 s…' : 'Listener not running';
   }
 
   function showQR(dataUrl, expiresIn) {
@@ -148,7 +164,6 @@
     };
     img.src = dataUrl;
 
-    // Timer
     const timerWrap  = document.getElementById('timerWrap');
     const timerBar   = document.getElementById('timerBar');
     const timerLabel = document.getElementById('timerLabel');
@@ -162,45 +177,54 @@
       remaining--;
       timerLabel.textContent = remaining + 's';
       timerBar.style.width = Math.max(0, (remaining / expiresIn) * 100) + '%';
-      if (remaining <= 0) { clearInterval(timerInterval); }
+      if (remaining <= 0) clearInterval(timerInterval);
     }, 1000);
 
     document.getElementById('qrStatus').textContent = 'QR ready — scan now';
 
     clearTimeout(refreshTimeout);
     refreshTimeout = setTimeout(() => {
-      showWaiting('QR expired — fetching new one…');
-      fetchQR();
+      showWaiting('waiting_qr', 'QR expired — fetching new one…');
     }, expiresIn * 1000);
   }
 
-  async function fetchQR() {
+  async function tick() {
+    // Phase 1: check listener status
+    let status = { running: false, phase: 'idle', loggedIn: false };
+    try {
+      const r = await fetch('/api/listener-status');
+      status = await r.json();
+    } catch { /* network error — keep last state */ }
+
+    const phase = status.phase || 'idle';
+
+    // Already connected — no QR needed
+    if (status.loggedIn) { showWaiting('listening'); return; }
+
+    // Listener not running — show appropriate idle/error message
+    if (!status.running) { showWaiting(phase); return; }
+
+    // Phase 2: listener is active — try to get QR code
     try {
       const r = await fetch('/api/qr-data');
       const d = await r.json();
-      const phase = d.listenerPhase || 'idle';
       if (d.status === 'ok') {
         showQR(d.dataUrl, d.expiresIn);
-      } else if (d.status === 'expired') {
-        showWaiting('QR expired — new one coming shortly…', phase);
-      } else {
-        const msg = ACTIVE_PHASES.has(phase)
-          ? 'Listener active — waiting for QR code…'
-          : 'Waiting for QR code…';
-        showWaiting(msg, phase);
+        return;
       }
-    } catch {
-      showWaiting('Connection error — retrying…', 'idle');
-    }
+      if (d.status === 'expired') {
+        showWaiting(phase, 'QR expired — new one coming…');
+        return;
+      }
+    } catch { /* fall through */ }
+
+    // Listener running but QR not yet captured
+    showWaiting(phase);
   }
 
-  // Initial fetch then poll every 3s until we have a QR
-  fetchQR();
-  pollInterval = setInterval(() => {
-    if (document.getElementById('qrImage').classList.contains('hidden')) {
-      fetchQR();
-    }
-  }, 3000);
+  // Run immediately then every 3 s
+  tick();
+  setInterval(tick, 3000);
 </script>
 </body>
 </html>

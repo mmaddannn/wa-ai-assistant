@@ -136,7 +136,8 @@ app.post('/scrape/start', requireSession, async (req, res) => {
 app.post('/listen/start', requireSession, async (req, res) => {
   const { username } = req.session;
   const current = getListenerState(username);
-  if (current.phase === 'listening' || current.phase === 'starting')
+  const activePhases = ['listening', 'starting', 'waiting_qr', 'waiting_wa', 'selector_retry'];
+  if (activePhases.includes(current.phase))
     return res.status(409).json({ error: `Listener already running (phase: ${current.phase})` });
 
   res.json({ ok: true, message: 'Listener starting — watch /scrape/events' });
@@ -321,19 +322,49 @@ app.post('/reply/mark-sent/:id', requireSession, (req, res) => {
   res.json({ ok: true });
 });
 
+// ─── Listener status API (used by qr.html) ───────────────────────────────────
+
+app.get('/api/listener-status', (req, res) => {
+  const username = req.session?.username;
+  if (!username) return res.json({ running: false, phase: 'idle', loggedIn: false });
+
+  const state = getListenerState(username);
+  const page  = getPage(username);
+  const pageAlive = !!(page && !page.isClosed());
+
+  const runningPhases = new Set(['starting', 'waiting_qr', 'waiting_wa', 'selector_retry', 'listening']);
+  const running  = runningPhases.has(state.phase) && pageAlive;
+  const loggedIn = state.phase === 'listening' && pageAlive;
+
+  res.json({ running, phase: state.phase, loggedIn, error: state.error || null });
+});
+
 // ─── QR data API (used by qr.html) ────────────────────────────────────────────
 
 app.get('/api/qr-data', async (req, res) => {
-  const username     = req.session?.username;
+  const username      = req.session?.username;
   const listenerPhase = username ? (getListenerState(username).phase || 'idle') : 'idle';
 
   const qrFile = path.join(__dirname, 'qr.tmp');
   if (!fs.existsSync(qrFile)) return res.json({ status: 'waiting', listenerPhase });
+
   let payload;
-  try { payload = JSON.parse(fs.readFileSync(qrFile, 'utf8')); } catch { return res.json({ status: 'waiting', listenerPhase }); }
+  try { payload = JSON.parse(fs.readFileSync(qrFile, 'utf8')); }
+  catch { return res.json({ status: 'waiting', listenerPhase }); }
+
   const age = (Date.now() - payload.ts) / 1000;
   if (age > 58) return res.json({ status: 'expired', listenerPhase });
-  const dataUrl = await QRCode.toDataURL(payload.qr, { width: 420, margin: 2 });
+
+  // Support both raw QR string (Baileys) and canvas dataUrl (Puppeteer capture)
+  let dataUrl;
+  if (payload.dataUrl) {
+    dataUrl = payload.dataUrl;
+  } else if (payload.qr) {
+    dataUrl = await QRCode.toDataURL(payload.qr, { width: 420, margin: 2 });
+  } else {
+    return res.json({ status: 'waiting', listenerPhase });
+  }
+
   res.json({ status: 'ok', dataUrl, expiresIn: Math.round(58 - age), listenerPhase });
 });
 
